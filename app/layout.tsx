@@ -87,6 +87,11 @@ export default function RootLayout({
           })(window, document, "clarity", "script", "y8ix3k6t75");
         `}
       </Script>
+      <Script
+        src="https://analytics.ahrefs.com/analytics.js"
+        data-key="We3K6lZNArGNWUENmrYW7g"
+        strategy="afterInteractive"
+      />
       <body className="min-h-full flex flex-col">
         <div className="flex-1 flex flex-col">
           {children}
