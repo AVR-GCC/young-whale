@@ -8,7 +8,9 @@ vi.mock('@/lib/supabase/service', () => ({
     from: vi.fn(() => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
-          order: vi.fn(() => Promise.resolve({ data: null, error: null })),
+          not: vi.fn(() => ({
+            order: vi.fn(() => Promise.resolve({ data: null, error: null })),
+          })),
         })),
       })),
     })),
@@ -20,13 +22,19 @@ vi.mock('@/lib/sitemap-utils', () => ({
 }))
 
 function mockTokensSelect(response: { data: unknown; error: unknown }) {
+  const not = vi.fn(() => ({
+    order: vi.fn(() => Promise.resolve(response)),
+  }))
+
   vi.mocked(supabaseService.from).mockReturnValue({
     select: vi.fn(() => ({
       eq: vi.fn(() => ({
-        order: vi.fn(() => Promise.resolve(response)),
+        not,
       })),
     })),
   } as unknown as ReturnType<typeof supabaseService.from>)
+
+  return { not }
 }
 
 describe('tokens sitemap', () => {
@@ -68,6 +76,15 @@ describe('tokens sitemap', () => {
       changeFrequency: 'weekly',
       priority: 0.6,
     })
+  })
+
+  it('includes only published tokens', async () => {
+    vi.mocked(getLastPublishedAt).mockResolvedValue(new Date('2024-01-15T14:30:00Z'))
+    const { not } = mockTokensSelect({ data: [], error: null })
+
+    await sitemap()
+
+    expect(not).toHaveBeenCalledWith('published_at', 'is', null)
   })
 
   it('returns empty array when no tokens', async () => {

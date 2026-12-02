@@ -10,6 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .from('tokens')
     .select('symbol')
     .eq('status', 'approved')
+    .not('published_at', 'is', null)
     .order('updated_at', { ascending: false })
 
   const lastModified = (await getLastPublishedAt()) || new Date()
