@@ -77,12 +77,15 @@ export default function TokenTerminal({
     </div>
   );
 
+  const tweetText = encodeURIComponent(`Check out ${token.name} on The Next Wave!\n\n#${token.chain.replace(/\s+/g,'')} #${(token.main_hashtag || 'Crypto').replace(/\s+/g,'')}`);
+  const url = `https://youngwhale.io/token/${token.slug}`;
+
   const buttons = (
     <>
       {/* Share */}
       <CustomTooltip content="Share to X" position="bottom" borderColor={themeColor}>
         <a
-          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out ${token.name} on The Next Wave!\n\n#${token.chain.replace(/\s+/g,'')} #${(token.main_hashtag || 'Crypto').replace(/\s+/g,'')}`)}`}
+          href={`https://twitter.com/intent/tweet?text=${tweetText}&url=${url}`}
           target="_blank"
           rel="noopener noreferrer"
           className="group relative flex items-center justify-center transition-all duration-300 cursor-pointer p-1.5 rounded-md hover:bg-white/10"
