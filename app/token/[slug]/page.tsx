@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { supabaseService } from '@/lib/supabase/service'
 import TokenTerminal from '@/app/components/TokenTerminal'
@@ -71,15 +72,19 @@ export async function generateMetadata({ params }: TokenPageProps): Promise<Meta
 
   const title = `${token.name} (${token.symbol}) on ${token.chain} | Young Whale`
   const description = token.full_description || token.short_description || `Explore ${token.name} (${token.symbol}) token details on ${token.chain}.`
+  const canonicalUrl = `https://youngwhale.io/token/${token.symbol.toLowerCase()}`
 
   return {
     title,
     description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title,
       description,
       type: 'article',
-      url: `https://youngwhale.io/token/${token.symbol.toLowerCase()}`,
+      url: canonicalUrl,
       images: token.logo_url ? [token.logo_url] : [],
     },
     twitter: {
@@ -102,6 +107,7 @@ export default async function TokenPage({ params }: TokenPageProps) {
   const { chainIcons, chainExplorers } = await getChains()
   const category = categories.find((c) => c.id === token.category)
   const themeColor = category?.color ?? '#22D3EE'
+  const canonicalUrl = `https://youngwhale.io/token/${token.symbol.toLowerCase()}`
 
   const now = new Date()
   const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
@@ -112,7 +118,7 @@ export default async function TokenPage({ params }: TokenPageProps) {
     '@type': 'WebPage',
     name: `${token.name} (${token.symbol})`,
     description: token.full_description || token.short_description || '',
-    url: `https://youngwhale.io/token/${token.symbol.toLowerCase()}`,
+    url: canonicalUrl,
     image: token.logo_url || undefined,
     datePublished: token.published_at || token.created_at,
     dateModified: token.updated_at,
@@ -130,6 +136,17 @@ export default async function TokenPage({ params }: TokenPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      <div className="w-full px-4 pt-4 sm:px-5 sm:pt-6">
+        <Link
+          href="/"
+          className="inline-flex items-center text-sm font-medium text-slate-400 transition-colors hover:text-cyan-400"
+        >
+          <div style={{ fontSize: 25, marginBottom: 5 }}>←</div> Back to Young Whale
+        </Link>
+        <h1 className="mt-3 break-words font-oxanium text-2xl font-bold leading-tight tracking-wide text-[#F8FAFC] sm:text-3xl">
+          {token.name} ({token.symbol}) on {token.chain}
+        </h1>
+      </div>
       <TokenTerminal
         token={token}
         themeColor={themeColor}
