@@ -128,6 +128,17 @@ export async function getTokenDetailsCR(uuid: string) {
   return json.data.coin as CRDetails
 }
 
+function isNonEmptySocialLink(url: string) {
+  if (!url.trim()) return false
+
+  try {
+    const pathname = new URL(url).pathname
+    return pathname.replace(/^\/+|\/+$/g, '') !== ''
+  } catch {
+    return true
+  }
+}
+
 function mapToRawTokenCR(
   listing: CRListing,
   details: CRDetails,
@@ -136,15 +147,15 @@ function mapToRawTokenCR(
   const socialLinks: Record<string, string> = {}
   if (details.links) {
     for (const link of details.links) {
-      if (link.type === 'twitter' && link.url) {
+      if (link.type === 'twitter' && link.url && isNonEmptySocialLink(link.url)) {
         socialLinks.twitter = link.url
-      } else if (link.type === 'reddit' && link.url) {
+      } else if (link.type === 'reddit' && link.url && isNonEmptySocialLink(link.url)) {
         socialLinks.reddit = link.url
-      } else if (link.type === 'telegram' && link.url) {
+      } else if (link.type === 'telegram' && link.url && isNonEmptySocialLink(link.url)) {
         socialLinks.telegram = link.url
-      } else if (link.type === 'discord' && link.url) {
+      } else if (link.type === 'discord' && link.url && isNonEmptySocialLink(link.url)) {
         socialLinks.discord = link.url
-      } else if (link.type === 'facebook' && link.url) {
+      } else if (link.type === 'facebook' && link.url && isNonEmptySocialLink(link.url)) {
         socialLinks.facebook = link.url
       }
     }
