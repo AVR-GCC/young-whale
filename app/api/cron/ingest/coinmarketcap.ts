@@ -86,25 +86,36 @@ async function getTokenDetailsCMC(cmcId: number) {
   return json.data[cmcId.toString()] as CMCDetails
 }
 
+function isNonEmptySocialLink(url: string) {
+  if (!url.trim()) return false
+
+  try {
+    const pathname = new URL(url).pathname
+    return pathname.replace(/^\/+|\/+$/g, '') !== ''
+  } catch {
+    return true
+  }
+}
+
 function mapToRawTokenCMC(listing: CMCListing, details: CMCDetails, chains: Array<{ id: string; explorer_prefix: string }>) {
   const primaryContract = details.contract_address?.[0]
 
   const socialLinks: Record<string, string> = {}
-  if (details.urls.facebook?.length) socialLinks.facebook = details.urls.facebook[0]
-  if (details.urls.reddit?.length) socialLinks.reddit = details.urls.reddit[0]
-  if (details.urls.twitter?.length) socialLinks.twitter = details.urls.twitter[0]
-  if (details.urls.telegram?.length) socialLinks.telegram = details.urls.telegram[0]
+  for (const platform of ['facebook', 'reddit', 'twitter', 'telegram'] as const) {
+    const url = details.urls[platform]?.find(isNonEmptySocialLink)
+    if (url) socialLinks[platform] = url
+  }
   let explorer = '';
   if (details.urls.explorer?.length) explorer = details.urls.explorer[0]
 
   if (details.urls.chat?.length) {
     if (!socialLinks.telegram) {
-      const telegramUrls = details.urls.chat.filter((url) => url.includes('t.me/'))
-      if (telegramUrls.length) socialLinks.telegram = telegramUrls[0]
+      const telegramUrl = details.urls.chat.find((url) => url.includes('t.me/') && isNonEmptySocialLink(url))
+      if (telegramUrl) socialLinks.telegram = telegramUrl
     }
 
-    const discordUrls = details.urls.chat.filter((url) => url.includes('discord.gg/'))
-    if (discordUrls.length) socialLinks.discord = discordUrls[0]
+    const discordUrl = details.urls.chat.find((url) => url.includes('discord.gg/') && isNonEmptySocialLink(url))
+    if (discordUrl) socialLinks.discord = discordUrl
   }
   let chain = primaryContract?.platform?.name ?? '';
   if (chain === '' && explorer !== '') {
