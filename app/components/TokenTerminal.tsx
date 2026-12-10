@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import type { TokenWithHashtags } from '@/shared/types'
+import { getTokenPath } from '@/lib/token-slug'
 import { TokenIcon } from './TokenCard'
 import { CustomTooltip } from './CustomTooltip'
 import { Compass, X, Share2 } from 'lucide-react'
@@ -78,7 +79,7 @@ export default function TokenTerminal({
   );
 
   const tweetText = encodeURIComponent(`Check out ${token.name} on The Next Wave!\n\n#${token.chain.replace(/\s+/g,'')} #${(token.main_hashtag || 'Crypto').replace(/\s+/g,'')}`);
-  const url = `https://youngwhale.io/token/${token.slug}`;
+  const url = `https://youngwhale.io${getTokenPath(token.slug)}`;
 
   const buttons = (
     <>

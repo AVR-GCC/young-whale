@@ -340,4 +340,19 @@ describe('TokenCard', () => {
     expect((card as HTMLElement).style.getPropertyValue('--new-glow')).toBe('#ff000066')
   })
 
+  it('links to the stored slug instead of deriving a URL from the symbol', () => {
+    render(
+      <TokenCard
+        themeColor="#ff0000"
+        token={{ ...mockToken, symbol: 'OTHER', slug: 'test-2' }}
+        isExpanded={false}
+        setIsExpandedAction={mockSetIsExpanded}
+        chainIcons={chainIcons}
+        chainExplorers={chainExplorers}
+      />
+    )
+
+    const link = screen.getByRole('link', { name: /A test token for testing/i })
+    expect(link.getAttribute('href')).toBe('/token/test-2')
+  })
 })

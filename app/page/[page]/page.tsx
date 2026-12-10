@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { supabaseService } from '@/lib/supabase/service'
 import Link from 'next/link'
 import type { TokenWithHashtags } from '@/shared/types'
+import { getTokenPath } from '@/lib/token-slug'
 
 const BASE_URL = 'https://youngwhale.io'
 const TOKENS_PER_PAGE = 20
@@ -172,7 +173,7 @@ export default async function PaginatedPage({ params }: PaginatedPageProps) {
             {tokens.map((token) => (
               <Link
                 key={token.id}
-                href={`/token/${token.symbol.toLowerCase()}`}
+                href={getTokenPath(token.slug)}
                 className="flex items-center gap-4 p-4 rounded-lg border border-[#1E293B]/40 hover:border-[#1E293B] hover:bg-white/5 transition-all"
               >
                 {token.logo_url ? (

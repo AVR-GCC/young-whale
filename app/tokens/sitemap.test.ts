@@ -48,9 +48,9 @@ describe('tokens sitemap', () => {
 
     mockTokensSelect({
       data: [
-        { symbol: 'BTC' },
-        { symbol: 'ETH' },
-        { symbol: 'SOL' },
+        { slug: 'btc' },
+        { slug: 'eth' },
+        { slug: 'sol' },
       ],
       error: null,
     })
@@ -105,7 +105,7 @@ describe('tokens sitemap', () => {
     vi.mocked(getLastPublishedAt).mockResolvedValue(null)
 
     mockTokensSelect({
-      data: [{ symbol: 'BTC' }],
+      data: [{ slug: 'btc' }],
       error: null,
     })
 
@@ -113,5 +113,21 @@ describe('tokens sitemap', () => {
 
     expect(result[0].lastModified).toBeInstanceOf(Date)
     expect(result[0].url).toBe('https://youngwhale.io/token/btc')
+  })
+
+  it('uses and encodes stored slugs', async () => {
+    vi.mocked(getLastPublishedAt).mockResolvedValue(new Date('2024-01-15T14:30:00Z'))
+    mockTokensSelect({
+      data: [{ slug: 'E/ACC' }, { slug: ' WIF' }, { slug: '妖蝶-2' }],
+      error: null,
+    })
+
+    const result = await sitemap()
+
+    expect(result.map((entry) => entry.url)).toEqual([
+      'https://youngwhale.io/token/E/ACC',
+      'https://youngwhale.io/token/%20WIF',
+      'https://youngwhale.io/token/%E5%A6%96%E8%9D%B6-2',
+    ])
   })
 })

@@ -5,6 +5,12 @@ import { supabaseService } from '@/lib/supabase/service'
 import TokenTerminal from '@/app/components/TokenTerminal'
 import { categories } from '@/app/lib/categories'
 import type { TokenWithHashtags } from '@/shared/types'
+import {
+  decodeTokenSlug,
+  getTokenPath,
+  getTokenSlugSearchPattern,
+  normalizeTokenSlug,
+} from '@/lib/token-slug'
 
 async function getChains(): Promise<{ chainIcons: Record<string, string>, chainExplorers: Record<string, string> }> {
   const { data, error } = await supabaseService
@@ -34,7 +40,9 @@ interface TokenPageProps {
 }
 
 async function getToken(slug: string): Promise<TokenWithHashtags | null> {
-  const { data, error } = await supabaseService
+  const decodedSlug = decodeTokenSlug(slug)
+  const normalizedSlug = normalizeTokenSlug(decodedSlug)
+  const selectTokens = () => supabaseService
     .from('tokens')
     .select(
       `*,
@@ -42,18 +50,62 @@ async function getToken(slug: string): Promise<TokenWithHashtags | null> {
         hashtags(id, name, slug)
       )`
     )
-    .eq('symbol', slug.toUpperCase())
-    .not('published_at', 'is', null)
-    .single()
 
-  if (error || !data) {
+  // exact
+  const { data: exactToken, error: exactError } = await selectTokens()
+    .eq('slug', decodedSlug)
+    .not('published_at', 'is', null)
+    .maybeSingle()
+
+  if (exactError) {
+    return null
+  }
+
+  let token = exactToken
+
+  if (!token) {
+    // ilike
+    const { data, error } = await selectTokens()
+      .ilike('slug', getTokenSlugSearchPattern(decodedSlug))
+      .not('published_at', 'is', null)
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      return null
+    }
+
+    const matches = (data ?? []).filter(
+      (candidate) => normalizeTokenSlug(candidate.slug) === normalizedSlug
+    )
+    token = matches.find(
+      (candidate) => candidate.slug.toLowerCase() === decodedSlug.toLowerCase()
+    ) ?? matches[0] ?? null
+  }
+
+  if (!token) {
+    // symbol
+    const { data, error } = await selectTokens()
+      .ilike('symbol', getTokenSlugSearchPattern(decodedSlug))
+      .not('published_at', 'is', null)
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      return null
+    }
+
+    token = (data ?? []).find(
+      (candidate) => normalizeTokenSlug(candidate.symbol) === normalizedSlug
+    ) ?? null
+  }
+
+  if (!token) {
     return null
   }
 
   return {
-    ...data,
+    ...token,
     hashtags:
-      data.token_hashtags?.map(
+      token.token_hashtags?.map(
         (th: { hashtags: { id: string; name: string; slug: string } }) => th.hashtags
       ) ?? [],
   }
@@ -72,7 +124,7 @@ export async function generateMetadata({ params }: TokenPageProps): Promise<Meta
 
   const title = `${token.name} (${token.symbol}) on ${token.chain} | Young Whale`
   const description = token.full_description || token.short_description || `Explore ${token.name} (${token.symbol}) token details on ${token.chain}.`
-  const canonicalUrl = `https://youngwhale.io/token/${token.symbol.toLowerCase()}`
+  const canonicalUrl = `https://youngwhale.io${getTokenPath(token.slug)}`
 
   return {
     title,
@@ -107,7 +159,7 @@ export default async function TokenPage({ params }: TokenPageProps) {
   const { chainIcons, chainExplorers } = await getChains()
   const category = categories.find((c) => c.id === token.category)
   const themeColor = category?.color ?? '#22D3EE'
-  const canonicalUrl = `https://youngwhale.io/token/${token.symbol.toLowerCase()}`
+  const canonicalUrl = `https://youngwhale.io${getTokenPath(token.slug)}`
 
   const now = new Date()
   const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)

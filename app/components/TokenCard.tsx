@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 import type { TokenWithHashtags } from '@/shared/types'
+import { getTokenPath } from '@/lib/token-slug'
 import { CustomTooltip } from './CustomTooltip';
 import TokenTerminal from './TokenTerminal';
 import RatingBadge from './RatingBadge';
@@ -278,7 +279,7 @@ export default function TokenCard({
       >
         {/* Token Logo and Name as proper Link for SEO */}
         <Link
-          href={`/token/${token.symbol.toLowerCase()}`}
+          href={getTokenPath(token.slug)}
           className="flex items-center gap-3 flex-grow min-w-0 no-underline"
           onClick={(e) => {
             // On mobile, prevent navigation and open overlay instead
