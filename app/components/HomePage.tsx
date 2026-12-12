@@ -11,6 +11,7 @@ import { categories } from '../lib/categories'
 import { SubscriptionTerminal } from './SubscriptionTerminal'
 import { LegalModal, LegalTab } from './LegalModal'
 import { ContactFormModal } from './ContactForm'
+import { PromoteTokenModal } from './PromoteTokenModal'
 
 interface HomePageProps {
   tokens: TokenWithHashtags[]
@@ -50,6 +51,8 @@ export default function HomePage({
   const [sortBy, setSortBy] = useState<'default' | 'score' | 'hashtag'>('default')
   // const [activeFilter, setActiveFilter] = useState<string | null>(null)
   const [isContactModalOpen, setIsContactModalOpen] = useState(false)
+  const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false)
+  const [promoteTokenWebsite, setPromoteTokenWebsite] = useState<string | null>(null)
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null)
   const [isMobileOverlayOpen, setIsMobileOverlayOpen] = useState(false)
   const [isFooterOpen, setIsFooterOpen] = useState(false)
@@ -65,7 +68,8 @@ export default function HomePage({
   }
 
   const openSubmitModal = (website?: string | null) => {
-    console.log(website)
+    setPromoteTokenWebsite(website ?? null)
+    setIsPromoteModalOpen(true)
   }
 
   useEffect(() => {
@@ -122,6 +126,12 @@ export default function HomePage({
       <ContactFormModal
         isOpen={isContactModalOpen}
         onClose={() => setIsContactModalOpen(false)}
+      />
+
+      <PromoteTokenModal
+        isOpen={isPromoteModalOpen}
+        onClose={() => setIsPromoteModalOpen(false)}
+        projectUrl={promoteTokenWebsite}
       />
 
       <Header

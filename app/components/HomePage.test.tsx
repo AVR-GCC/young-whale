@@ -313,6 +313,17 @@ describe('HomePage Integration', () => {
     expect(screen.getByText('[ PRIVACY ]')).toBeDefined()
   })
 
+  it('opens and closes the promotion modal from the footer', () => {
+    render(<HomePage tokens={mockTokens} loading={false} />)
+
+    fireEvent.click(screen.getByText('[ SUBMIT TOKEN ]'))
+    expect(screen.getByRole('dialog', { name: 'Promote token' })).toBeDefined()
+    expect(screen.getByPlaceholderText('Project URL [ newtoken.com ]')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
+    expect(screen.queryByRole('dialog', { name: 'Promote token' })).toBeNull()
+  })
+
   // it('filters tokens by time filter "today"', () => {
   //   render(<HomePage tokens={mockTokens} loading={false} />)
   //
