@@ -64,8 +64,8 @@ export default function HomePage({
     selectCategory(categories[0].id);
   }
 
-  const openSubmitModal = () => {
-    // No-op: submit modal placeholder
+  const openSubmitModal = (website?: string | null) => {
+    console.log(website)
   }
 
   useEffect(() => {
@@ -161,6 +161,7 @@ export default function HomePage({
           nextCursors={nextCursors}
           loadingMore={loadingMore}
           onLoadMore={onLoadMore}
+          openSubmitModal={openSubmitModal}
         />
 
         {/* <FilteredSignals */}

@@ -27,6 +27,7 @@ interface CategoryGridProps {
   nextCursors?: Partial<Record<TokenCategory, string | null>>
   loadingMore?: ReadonlySet<TokenCategory>
   onLoadMore?: (category: TokenCategory) => Promise<boolean>
+  openSubmitModal?: (website: string | null) => void
 }
 
 const bottomClass = 'bottom-[73px]';
@@ -77,6 +78,7 @@ export default function CategoryGrid({
   nextCursors,
   loadingMore,
   onLoadMore,
+  openSubmitModal,
 }: CategoryGridProps) {
   const [mobileOverlayOpen, setMobileOverlayOpen] = useState(false)
   const [mobileOverlayTokenIndex, setMobileOverlayTokenIndex] = useState(0)
@@ -236,6 +238,7 @@ export default function CategoryGrid({
         hasMore={Boolean(nextCursors?.[category.id])}
         loadingMore={loadingMore?.has(category.id) ?? false}
         onLoadMore={onLoadMore}
+        openSubmitModal={openSubmitModal}
       />
     )
   }
@@ -312,6 +315,7 @@ export default function CategoryGrid({
                     chainIcons={chainIcons}
                     chainExplorers={chainExplorers}
                     closeTerminalAction={closeOverlay}
+                    openSubmitModal={openSubmitModal}
                   />
                 ) : (
                   <div className="w-full h-full" />
@@ -328,6 +332,7 @@ export default function CategoryGrid({
                   chainIcons={chainIcons}
                   chainExplorers={chainExplorers}
                   closeTerminalAction={closeOverlay}
+                  openSubmitModal={openSubmitModal}
                 />
               </div>
 
@@ -342,6 +347,7 @@ export default function CategoryGrid({
                     chainIcons={chainIcons}
                     chainExplorers={chainExplorers}
                     closeTerminalAction={closeOverlay}
+                    openSubmitModal={openSubmitModal}
                   />
                 ) : (
                   <div className="w-full h-full" />

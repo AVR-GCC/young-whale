@@ -150,7 +150,8 @@ export default function TokenCard({
   onMobileClickAction,
   chainIcons,
   chainExplorers,
-  isNew = false
+  isNew = false,
+  openSubmitModal
 }: {
   token: TokenWithHashtags,
   themeColor: string,
@@ -159,7 +160,8 @@ export default function TokenCard({
   onMobileClickAction?: () => void,
   chainIcons: Record<string, string>,
   chainExplorers: Record<string, string>,
-  isNew?: boolean
+  isNew?: boolean,
+  openSubmitModal?: (website: string | null) => void
 }) {
   const [isHovered, setIsHovered] = useState(false)
 
@@ -373,6 +375,7 @@ export default function TokenCard({
         chainIcons={chainIcons}
         chainExplorers={chainExplorers}
         closeTerminalAction={() => setIsExpandedAction(false)}
+        openSubmitModal={openSubmitModal}
       />
       <div className="h-px w-full bg-[#1E293B] pointer-events-none flex-shrink-0 my-[2px]" />
     </div>

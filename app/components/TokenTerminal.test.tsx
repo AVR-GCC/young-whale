@@ -266,6 +266,15 @@ describe('TokenTerminal', () => {
     expect(twitterLink).toBeDefined()
   })
 
+  it('passes the token website to openSubmitModal when promote is clicked', () => {
+    const openSubmitModal = vi.fn()
+    render(<TokenTerminal themeColor="#ff0000" token={mockToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} openSubmitModal={openSubmitModal} />)
+    const promoteIcon = document.querySelector('.lucide-rocket')
+    expect(promoteIcon).toBeDefined()
+    fireEvent.click(promoteIcon as Element)
+    expect(openSubmitModal).toHaveBeenCalledWith(mockToken.website_url)
+  })
+
   it('calls closeTerminalAction when close button is clicked', () => {
     const closeTerminalAction = vi.fn()
     render(<TokenTerminal themeColor="#ff0000" token={mockToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} closeTerminalAction={closeTerminalAction} />)

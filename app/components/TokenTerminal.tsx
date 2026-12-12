@@ -5,7 +5,7 @@ import type { TokenWithHashtags } from '@/shared/types'
 import { getTokenPath } from '@/lib/token-slug'
 import { TokenIcon } from './TokenCard'
 import { CustomTooltip } from './CustomTooltip'
-import { Compass, X, Share2 } from 'lucide-react'
+import { Compass, X, Share2, Rocket } from 'lucide-react'
 import RatingBadge from './RatingBadge'
 import { YMYLTrustSignals } from './YMYLTrustSignals'
 
@@ -50,7 +50,8 @@ export default function TokenTerminal({
   isExpanded,
   chainIcons,
   chainExplorers,
-  closeTerminalAction
+  closeTerminalAction,
+  openSubmitModal
 }: {
   token: TokenWithHashtags,
   themeColor: string,
@@ -58,7 +59,8 @@ export default function TokenTerminal({
   isExpanded: boolean,
   chainIcons: Record<string, string>,
   chainExplorers: Record<string, string>,
-  closeTerminalAction?: () => void
+  closeTerminalAction?: () => void,
+  openSubmitModal?: (website: string | null) => void
 }) {
   const isPresale = token.category === 'Presale';
   const symbol = token.symbol;
@@ -99,17 +101,17 @@ export default function TokenTerminal({
       </CustomTooltip>
 
       {/* Promote */}
-      {/* <CustomTooltip content="Token creator or early backer? Promote this project in the homepage featured zone for 30 days." position="bottom-end" borderColor={themeColor}> */}
-      {/*   <div */}
-      {/*     className="group relative flex items-center justify-center transition-all duration-300 cursor-pointer p-1.5 rounded-md hover:bg-white/10" */}
-      {/*     onClick={(e) => { */}
-      {/*       e.stopPropagation(); */}
-      {/*       alert('Promote sequence initiated. Gateway connection pending...'); */}
-      {/*     }} */}
-      {/*   > */}
-      {/*     <Zap className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" /> */}
-      {/*   </div> */}
-      {/* </CustomTooltip> */}
+      <CustomTooltip content="Token creator or early backer? Promote this project in the homepage featured zone for 30 days." position="bottom-end" borderColor={themeColor}>
+        <div
+          className="group relative flex items-center justify-center transition-all duration-300 cursor-pointer p-1.5 rounded-md hover:bg-white/10"
+          onClick={(e) => {
+            e.stopPropagation();
+            openSubmitModal?.(token.website_url);
+          }}
+        >
+          <Rocket className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
+        </div>
+      </CustomTooltip>
 
       {/* Close */}
       {!!closeTerminalAction && (

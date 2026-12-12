@@ -22,6 +22,7 @@ interface CategoryContainerProps {
   hasMore?: boolean
   loadingMore?: boolean
   onLoadMore?: (category: TokenCategory) => Promise<boolean>
+  openSubmitModal?: (website: string | null) => void
 }
 
 // --- Constants for CategoryBlock features with no working-app equivalent ---
@@ -73,7 +74,8 @@ function TokenList({
   onMobileTokenClick,
   chainIcons,
   chainExplorers,
-  newTokenIds
+  newTokenIds,
+  openSubmitModal
 }: {
   tokens: TokenWithHashtags[],
   category: CategoryType,
@@ -83,6 +85,7 @@ function TokenList({
   chainIcons: Record<string, string>
   chainExplorers: Record<string, string>
   newTokenIds?: ReadonlySet<string>
+  openSubmitModal?: (website: string | null) => void
 }) {
   return tokens.map((token) => (
     <TokenCard
@@ -95,6 +98,7 @@ function TokenList({
       chainIcons={chainIcons}
       chainExplorers={chainExplorers}
       isNew={newTokenIds?.has(token.id) ?? false}
+      openSubmitModal={openSubmitModal}
     />
   ))
 }
@@ -186,6 +190,7 @@ export default function CategoryContainer({
   hasMore = false,
   loadingMore = false,
   onLoadMore,
+  openSubmitModal,
 }: CategoryContainerProps) {
   const [limit, setLimit] = useState(INITIAL_LIMIT)
   const promotedList = tokens.filter(st => st.is_promoted)
@@ -236,6 +241,7 @@ export default function CategoryContainer({
                   chainIcons={chainIcons}
                   chainExplorers={chainExplorers}
                   newTokenIds={newTokenIds}
+                  openSubmitModal={openSubmitModal}
                 />
               </div>
 
@@ -262,6 +268,7 @@ export default function CategoryContainer({
                       chainIcons={chainIcons}
                       chainExplorers={chainExplorers}
                       newTokenIds={newTokenIds}
+                      openSubmitModal={openSubmitModal}
                     />
                   </>
                 )}
