@@ -1,8 +1,35 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { PromoteTokenModal } from './PromoteTokenModal'
 
+const derivedAddress = '0x1234567890abcdef1234567890abcdef12345678'
+const paymentResult = { address: derivedAddress, amount: '10', balance: '10000000' }
+const fetchMock = vi.fn()
+
 describe('PromoteTokenModal', () => {
+  beforeEach(() => {
+    fetchMock.mockReset()
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/payment/address?index=1') {
+        return Promise.resolve(Response.json({ address: derivedAddress }))
+      }
+      if (url === '/api/payment') {
+        return Promise.resolve(Response.json(paymentResult))
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
   it('does not render when closed', () => {
     render(<PromoteTokenModal isOpen={false} onClose={vi.fn()} />)
     expect(screen.queryByRole('dialog', { name: 'Promote token' })).toBeNull()
@@ -15,11 +42,11 @@ describe('PromoteTokenModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('uses the provided project URL throughout the promotion flow', () => {
+  it('uses the provided project URL throughout the promotion flow', async () => {
     const projectUrl = 'https://testtoken.example'
     render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl={projectUrl} />)
 
-    expect(screen.queryByPlaceholderText('Project URL [ newtoken.com ]')).toBeNull()
+    expect(screen.getByPlaceholderText('Project URL [ newtoken.com ]')).toHaveProperty('value', projectUrl)
     fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
       target: { value: 'operator@example.com' },
     })
@@ -30,6 +57,33 @@ describe('PromoteTokenModal', () => {
     expect(screen.getByText('[ AWAITING TRANSACTION ]')).toBeDefined()
     expect(screen.getByText(projectUrl)).toBeDefined()
     expect(screen.getByText('$2,000')).toBeDefined()
+    expect(await screen.findByText(derivedAddress)).toBeDefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=1')
+  })
+
+  it('polls the payment route and prints the result at the final step', async () => {
+    vi.useFakeTimers()
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" />)
+
+    fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
+      target: { value: 'operator@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
+    fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(console.log).toHaveBeenCalledWith(paymentResult)
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment')).toHaveLength(1)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment')).toHaveLength(2)
+    expect(console.log).toHaveBeenCalledTimes(2)
   })
 
   it('resets the promotion flow when reopened', () => {

@@ -1,8 +1,11 @@
 'use client'
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Pin, X } from 'lucide-react';
 import { SubmitButton } from './SubmitButton';
+
+const PAYMENT_ADDRESS_INDEX = 1;
+const PAYMENT_POLL_INTERVAL_MS = 5000;
 
 interface PromoteTokenModalProps {
   isOpen: boolean;
@@ -16,6 +19,57 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
   const [email, setEmail] = useState('');
   const [tier, setTier] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [receivingAddress, setReceivingAddress] = useState('');
+  const [addressError, setAddressError] = useState(false);
+
+  useEffect(() => {
+    if (step !== 3) return;
+
+    let active = true;
+    let pollTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    const loadAddress = async () => {
+      try {
+        const response = await fetch(`/api/payment/address?index=${PAYMENT_ADDRESS_INDEX}`);
+        if (!response.ok) throw new Error(`Address request failed with status ${response.status}`);
+
+        const data = await response.json() as { address?: string };
+        if (!data.address) throw new Error('Address response did not include an address');
+        if (active) setReceivingAddress(data.address);
+      } catch (error) {
+        if (active) {
+          setAddressError(true);
+          console.error('Failed to load payment address:', error);
+        }
+      }
+    };
+
+    const pollPayment = async () => {
+      try {
+        const response = await fetch('/api/payment');
+        if (!response.ok) throw new Error(`Payment request failed with status ${response.status}`);
+
+        const result: unknown = await response.json();
+        if (active) console.log(result);
+      } catch (error) {
+        if (active) console.error('Payment polling failed:', error);
+      }
+
+      if (active) {
+        pollTimeout = setTimeout(() => {
+          void pollPayment();
+        }, PAYMENT_POLL_INTERVAL_MS);
+      }
+    };
+
+    void loadAddress();
+    void pollPayment();
+
+    return () => {
+      active = false;
+      if (pollTimeout) clearTimeout(pollTimeout);
+    };
+  }, [step]);
 
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,12 +79,16 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
   };
 
   const handleSelectTier = (amount: number) => {
+    setReceivingAddress('');
+    setAddressError(false);
+    setCopied(false);
     setTier(amount);
     setStep(3);
   };
 
   const copyToClipboard = () => {
-    navigator.clipboard.writeText("0x1A2b3C4d5E6f7A8b9C0d1E2f3A4b5C6d7E8f9A0B");
+    if (!receivingAddress) return;
+    navigator.clipboard.writeText(receivingAddress);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -145,11 +203,13 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
             <div className="mt-6 pt-4">
               <div className="text-slate-400 mb-2 uppercase tracking-wider text-xs">Receiving Wallet Address:</div>
               <div className="bg-black border border-slate-700 p-4 break-all text-cyan-300 text-center selection:bg-cyan-900">
-                0x1A2b3C4d5E6f7A8b9C0d1E2f3A4b5C6d7E8f9A0B
+                {addressError ? 'Unable to load address' : receivingAddress || 'Loading address...'}
               </div>
               <button
+                type="button"
+                disabled={!receivingAddress}
                 onClick={copyToClipboard}
-                className="w-full py-3 mt-4 text-slate-300 border border-slate-600 hover:bg-slate-800 hover:border-slate-500 hover:text-white transition-all font-bold tracking-widest uppercase flex items-center justify-center gap-2"
+                className="w-full py-3 mt-4 text-slate-300 border border-slate-600 hover:bg-slate-800 hover:border-slate-500 hover:text-white transition-all font-bold tracking-widest uppercase flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {copied ? '[ COPIED ]' : '[ COPY ADDRESS ]'}
               </button>
