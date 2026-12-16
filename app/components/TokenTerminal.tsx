@@ -60,7 +60,7 @@ export default function TokenTerminal({
   chainIcons: Record<string, string>,
   chainExplorers: Record<string, string>,
   closeTerminalAction?: () => void,
-  openSubmitModal?: (website: string | null) => void
+  openSubmitModal?: (website: string | null, tokenIndex: number) => void
 }) {
   const isPresale = token.category === 'Presale';
   const symbol = token.symbol;
@@ -106,7 +106,7 @@ export default function TokenTerminal({
           className="group relative flex items-center justify-center transition-all duration-300 cursor-pointer p-1.5 rounded-md hover:bg-white/10"
           onClick={(e) => {
             e.stopPropagation();
-            openSubmitModal?.(token.website_url);
+            openSubmitModal?.(token.website_url, token.index);
           }}
         >
           <Rocket className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />

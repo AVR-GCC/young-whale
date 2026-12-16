@@ -24,6 +24,7 @@ const chainExplorers: Record<string, string> = {
 const mockToken: TokenWithHashtags = {
   id: '1',
   name: 'TestToken',
+  index: 42,
   display_name: 'TestToken',
   symbol: 'TEST',
   chain: 'Ethereum',
@@ -68,6 +69,7 @@ const mockToken: TokenWithHashtags = {
 const mockTokenNoOptional: TokenWithHashtags = {
   id: '2',
   name: 'MinimalToken',
+  index: 42,
   display_name: 'MinimalToken',
   symbol: 'MIN',
   chain: 'Solana',
@@ -266,13 +268,13 @@ describe('TokenTerminal', () => {
     expect(twitterLink).toBeDefined()
   })
 
-  it('passes the token website to openSubmitModal when promote is clicked', () => {
+  it('passes the token website and index to openSubmitModal when promote is clicked', () => {
     const openSubmitModal = vi.fn()
     render(<TokenTerminal themeColor="#ff0000" token={mockToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} openSubmitModal={openSubmitModal} />)
     const promoteIcon = document.querySelector('.lucide-rocket')
     expect(promoteIcon).toBeDefined()
     fireEvent.click(promoteIcon as Element)
-    expect(openSubmitModal).toHaveBeenCalledWith(mockToken.website_url)
+    expect(openSubmitModal).toHaveBeenCalledWith(mockToken.website_url, mockToken.index)
   })
 
   it('calls closeTerminalAction when close button is clicked', () => {

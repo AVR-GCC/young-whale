@@ -32,6 +32,7 @@ const mockTokens: TokenWithHashtags[] = [
   {
     id: '1',
     name: 'Token1',
+    index: 0,
     display_name: 'Token1',
     symbol: 'TK1',
     chain: 'Ethereum',
@@ -67,6 +68,7 @@ const mockTokens: TokenWithHashtags[] = [
   {
     id: '2',
     name: 'Token2',
+    index: 0,
     display_name: 'Token2',
     symbol: 'TK2',
     chain: 'Solana',
@@ -102,6 +104,7 @@ const mockTokens: TokenWithHashtags[] = [
   {
     id: '3',
     name: 'Token3',
+    index: 0,
     display_name: 'Token3',
     symbol: 'TK3',
     chain: 'Base',
@@ -137,6 +140,7 @@ const mockTokens: TokenWithHashtags[] = [
   {
     id: '4',
     name: 'Token4',
+    index: 0,
     display_name: 'Token4',
     symbol: 'TK4',
     chain: 'Ethereum',
@@ -172,6 +176,7 @@ const mockTokens: TokenWithHashtags[] = [
   {
     id: '5',
     name: 'Token5',
+    index: 0,
     display_name: 'Token5',
     symbol: 'TK5',
     chain: 'Solana',
@@ -207,6 +212,7 @@ const mockTokens: TokenWithHashtags[] = [
   {
     id: '6',
     name: 'Token6',
+    index: 0,
     display_name: 'Token6',
     symbol: 'TK6',
     chain: 'Base',

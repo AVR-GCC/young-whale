@@ -35,6 +35,7 @@ interface TokenWithHashtags extends Token {
 const mockToken: TokenWithHashtags = {
   id: 'token-1',
   name: 'Test Token',
+  index: 0,
   display_name: 'Test Token',
   symbol: 'TEST',
   chain: 'ethereum',

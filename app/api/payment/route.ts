@@ -5,12 +5,21 @@ import { Contract, HDNodeWallet, JsonRpcProvider /*, parseUnits */ } from 'ether
 export const dynamic = 'force-dynamic';
 const rpcUrl = `${process.env.ALCHEMY_ENDPOINT}/${process.env.ALCHEMY_API_KEY}`;
 
-export async function GET() {
-  // From your login session, never from the request body or URL
-  // const index = await getUserIndex(); // you supply this
+export async function GET(request: Request) {
+  const indexParam = new URL(request.url).searchParams.get('index')
+  const index = Number(indexParam)
 
-  const address = HDNodeWallet.fromExtendedKey(process.env.XPUB!)
-    .deriveChild(1).address;
+  if (!indexParam || !Number.isSafeInteger(index) || index < 0 || index >= 0x80000000) {
+    return Response.json({ error: 'Invalid derivation index' }, { status: 400 })
+  }
+
+  const xpub = process.env.XPUB
+  if (!xpub) {
+    return Response.json({ error: 'Payment address is not configured' }, { status: 500 })
+  }
+
+  const address = HDNodeWallet.fromExtendedKey(xpub)
+    .deriveChild(index).address;
 
   const usdt = new Contract(
     process.env.USDT_ADDRESS!,

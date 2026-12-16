@@ -79,6 +79,7 @@ export interface Hashtag {
 
 export interface Token {
   id: string
+  index: number
   name: string
   symbol: string
   chain: string

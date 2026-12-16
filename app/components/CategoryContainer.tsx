@@ -22,7 +22,7 @@ interface CategoryContainerProps {
   hasMore?: boolean
   loadingMore?: boolean
   onLoadMore?: (category: TokenCategory) => Promise<boolean>
-  openSubmitModal?: (website: string | null) => void
+  openSubmitModal?: (website: string | null, tokenIndex: number) => void
 }
 
 // --- Constants for CategoryBlock features with no working-app equivalent ---
@@ -85,7 +85,7 @@ function TokenList({
   chainIcons: Record<string, string>
   chainExplorers: Record<string, string>
   newTokenIds?: ReadonlySet<string>
-  openSubmitModal?: (website: string | null) => void
+  openSubmitModal?: (website: string | null, tokenIndex: number) => void
 }) {
   return tokens.map((token) => (
     <TokenCard

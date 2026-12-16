@@ -11,10 +11,10 @@ describe('PromoteTokenModal', () => {
     fetchMock.mockReset()
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === '/api/payment/address?index=1') {
+      if (url === '/api/payment/address?index=7') {
         return Promise.resolve(Response.json({ address: derivedAddress }))
       }
-      if (url === '/api/payment') {
+      if (url === '/api/payment?index=7') {
         return Promise.resolve(Response.json(paymentResult))
       }
       return Promise.reject(new Error(`Unexpected fetch: ${url}`))
@@ -44,7 +44,7 @@ describe('PromoteTokenModal', () => {
 
   it('uses the provided project URL throughout the promotion flow', async () => {
     const projectUrl = 'https://testtoken.example'
-    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl={projectUrl} />)
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl={projectUrl} tokenIndex={7} />)
 
     expect(screen.getByPlaceholderText('Project URL [ newtoken.com ]')).toHaveProperty('value', projectUrl)
     fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
@@ -58,12 +58,25 @@ describe('PromoteTokenModal', () => {
     expect(screen.getByText(projectUrl)).toBeDefined()
     expect(screen.getByText('$2,000')).toBeDefined()
     expect(await screen.findByText(derivedAddress)).toBeDefined()
-    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=1')
+    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7')
+  })
+
+  it('does not request an address without a token index', async () => {
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" />)
+
+    fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
+      target: { value: 'operator@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
+    fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
+
+    expect(await screen.findByText('Unable to load address')).toBeDefined()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('polls the payment route and prints the result at the final step', async () => {
     vi.useFakeTimers()
-    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" />)
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
 
     fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
       target: { value: 'operator@example.com' },
@@ -76,18 +89,18 @@ describe('PromoteTokenModal', () => {
     })
 
     expect(console.log).toHaveBeenCalledWith(paymentResult)
-    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment')).toHaveLength(1)
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment?index=7')).toHaveLength(1)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000)
     })
 
-    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment')).toHaveLength(2)
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment?index=7')).toHaveLength(2)
     expect(console.log).toHaveBeenCalledTimes(2)
   })
 
   it('resets the promotion flow when reopened', () => {
-    const { rerender } = render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" />)
+    const { rerender } = render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
 
     fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
       target: { value: 'operator@example.com' },
@@ -95,8 +108,8 @@ describe('PromoteTokenModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
     expect(screen.getByText('[ SELECT PROMOTION ]')).toBeDefined()
 
-    rerender(<PromoteTokenModal isOpen={false} onClose={vi.fn()} projectUrl="https://testtoken.example" />)
-    rerender(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" />)
+    rerender(<PromoteTokenModal isOpen={false} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
+    rerender(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
 
     expect(screen.getByText('[PROMOTE TOKEN]')).toBeDefined()
     expect(screen.getByPlaceholderText('Your email [ operator@... ]')).toHaveProperty('value', '')

@@ -53,6 +53,7 @@ export default function HomePage({
   const [isContactModalOpen, setIsContactModalOpen] = useState(false)
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false)
   const [promoteTokenWebsite, setPromoteTokenWebsite] = useState<string | null>(null)
+  const [promoteTokenIndex, setPromoteTokenIndex] = useState<number | null>(null)
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null)
   const [isMobileOverlayOpen, setIsMobileOverlayOpen] = useState(false)
   const [isFooterOpen, setIsFooterOpen] = useState(false)
@@ -67,8 +68,9 @@ export default function HomePage({
     selectCategory(categories[0].id);
   }
 
-  const openSubmitModal = (website?: string | null) => {
+  const openSubmitModal = (website?: string | null, tokenIndex?: number | null) => {
     setPromoteTokenWebsite(website ?? null)
+    setPromoteTokenIndex(tokenIndex ?? null)
     setIsPromoteModalOpen(true)
   }
 
@@ -132,6 +134,7 @@ export default function HomePage({
         isOpen={isPromoteModalOpen}
         onClose={() => setIsPromoteModalOpen(false)}
         projectUrl={promoteTokenWebsite}
+        tokenIndex={promoteTokenIndex}
       />
 
       <Header

@@ -4,16 +4,16 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Pin, X } from 'lucide-react';
 import { SubmitButton } from './SubmitButton';
 
-const PAYMENT_ADDRESS_INDEX = 1;
 const PAYMENT_POLL_INTERVAL_MS = 5000;
 
 interface PromoteTokenModalProps {
   isOpen: boolean;
   onClose: () => void;
   projectUrl?: string | null;
+  tokenIndex?: number | null;
 }
 
-export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null }) => {
+export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: string | null; tokenIndex?: number | null }) => {
   const [step, setStep] = useState(1);
   const [url, setUrl] = useState('');
   const [email, setEmail] = useState('');
@@ -23,14 +23,14 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
   const [addressError, setAddressError] = useState(false);
 
   useEffect(() => {
-    if (step !== 3) return;
+    if (step !== 3 || tokenIndex == null) return;
 
     let active = true;
     let pollTimeout: ReturnType<typeof setTimeout> | undefined;
 
     const loadAddress = async () => {
       try {
-        const response = await fetch(`/api/payment/address?index=${PAYMENT_ADDRESS_INDEX}`);
+        const response = await fetch(`/api/payment/address?index=${tokenIndex}`);
         if (!response.ok) throw new Error(`Address request failed with status ${response.status}`);
 
         const data = await response.json() as { address?: string };
@@ -46,7 +46,8 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
 
     const pollPayment = async () => {
       try {
-        const response = await fetch('/api/payment');
+        const response = await fetch(`/api/payment?index=${tokenIndex}`);
+        console.log('response', response);
         if (!response.ok) throw new Error(`Payment request failed with status ${response.status}`);
 
         const result: unknown = await response.json();
@@ -69,7 +70,7 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
       active = false;
       if (pollTimeout) clearTimeout(pollTimeout);
     };
-  }, [step]);
+  }, [step, tokenIndex]);
 
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +81,7 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
 
   const handleSelectTier = (amount: number) => {
     setReceivingAddress('');
-    setAddressError(false);
+    setAddressError(tokenIndex == null);
     setCopied(false);
     setTier(amount);
     setStep(3);
@@ -229,7 +230,7 @@ export const PromoteTokenContent = ({ projectUrl }: { projectUrl?: string | null
   }
 };
 
-export const PromoteTokenModal: React.FC<PromoteTokenModalProps> = ({ isOpen, onClose, projectUrl }) => {
+export const PromoteTokenModal: React.FC<PromoteTokenModalProps> = ({ isOpen, onClose, projectUrl, tokenIndex }) => {
   if (!isOpen) return null;
 
   return (
@@ -249,7 +250,7 @@ export const PromoteTokenModal: React.FC<PromoteTokenModalProps> = ({ isOpen, on
         >
           <X className="w-5 h-5" />
         </button>
-        <PromoteTokenContent projectUrl={projectUrl} />
+        <PromoteTokenContent projectUrl={projectUrl} tokenIndex={tokenIndex} />
       </div>
     </div>
   );

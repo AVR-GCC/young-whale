@@ -96,6 +96,7 @@ const createMockToken = (
 ): TokenWithHashtags => ({
   id,
   name,
+  index: 0,
   display_name: name,
   symbol: 'TT',
   chain: 'Ethereum',

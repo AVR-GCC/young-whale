@@ -30,6 +30,7 @@ const chainExplorers: Record<string, string> = {
 const mockToken: TokenWithHashtags = {
   id: '1',
   name: 'TestToken',
+  index: 0,
   display_name: 'TestToken',
   symbol: 'TEST',
   chain: 'Ethereum',
@@ -74,6 +75,7 @@ const mockToken: TokenWithHashtags = {
 const mockTokenNoOptional: TokenWithHashtags = {
   id: '2',
   name: 'MinimalToken',
+  index: 0,
   display_name: 'MinimalToken',
   symbol: 'MIN',
   chain: 'Solana',
