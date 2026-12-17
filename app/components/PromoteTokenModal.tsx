@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Pin, X } from 'lucide-react';
 import { SubmitButton } from './SubmitButton';
+import { PROMOTION_OPTIONS, type PromotionType } from '@/shared/promotions';
 
 const PAYMENT_POLL_INTERVAL_MS = 5000;
 
@@ -17,25 +18,39 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
   const [step, setStep] = useState(1);
   const [url, setUrl] = useState('');
   const [email, setEmail] = useState('');
-  const [tier, setTier] = useState<number | null>(null);
+  const [type, setType] = useState<PromotionType | null>(null);
+  const [amountRemaining, setAmountRemaining] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [receivingAddress, setReceivingAddress] = useState('');
   const [addressError, setAddressError] = useState(false);
 
   useEffect(() => {
-    if (step !== 3 || tokenIndex == null) return;
+    if (step !== 3 || tokenIndex == null || type == null) return;
 
     let active = true;
     let pollTimeout: ReturnType<typeof setTimeout> | undefined;
 
     const loadAddress = async () => {
       try {
-        const response = await fetch(`/api/payment/address?index=${tokenIndex}`);
+        const params = new URLSearchParams({
+          index: String(tokenIndex),
+          type,
+          email,
+        });
+        const response = await fetch(`/api/payment/address?${params}`);
         if (!response.ok) throw new Error(`Address request failed with status ${response.status}`);
 
-        const data = await response.json() as { address?: string };
-        if (!data.address) throw new Error('Address response did not include an address');
-        if (active) setReceivingAddress(data.address);
+        const data = await response.json() as {
+          address?: string;
+          amountRemaining?: unknown;
+        };
+        if (!data.address || typeof data.amountRemaining !== 'number' || !Number.isFinite(data.amountRemaining) || data.amountRemaining < 0) {
+          throw new Error('Address response did not include valid promotion details');
+        }
+        if (active) {
+          setReceivingAddress(data.address);
+          setAmountRemaining(data.amountRemaining);
+        }
       } catch (error) {
         if (active) {
           setAddressError(true);
@@ -47,7 +62,6 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
     const pollPayment = async () => {
       try {
         const response = await fetch(`/api/payment?index=${tokenIndex}`);
-        console.log('response', response);
         if (!response.ok) throw new Error(`Payment request failed with status ${response.status}`);
 
         const result: unknown = await response.json();
@@ -70,7 +84,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
       active = false;
       if (pollTimeout) clearTimeout(pollTimeout);
     };
-  }, [step, tokenIndex]);
+  }, [step, tokenIndex, type, email]);
 
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,11 +93,12 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
     }
   };
 
-  const handleSelectTier = (amount: number) => {
+  const handleSelectType = (selectedType: PromotionType) => {
     setReceivingAddress('');
+    setAmountRemaining(null);
     setAddressError(tokenIndex == null);
     setCopied(false);
-    setTier(amount);
+    setType(selectedType);
     setStep(3);
   };
 
@@ -100,6 +115,9 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
       setCopied(false);
     }
   };
+
+  const promotion = type ? PROMOTION_OPTIONS[type] : null;
+  const displayedAmount = amountRemaining ?? promotion?.amount;
 
   switch (step) {
     case 1:
@@ -145,28 +163,28 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
           </h2>
           <div className="space-y-4">
             <button
-              onClick={() => handleSelectTier(2000)}
+              onClick={() => handleSelectType(PROMOTION_OPTIONS.pin.type)}
               className="w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center text-slate-300 hover:text-cyan-300 group"
             >
               <div className="flex items-center gap-3">
                 <div className="w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] text-slate-300 group-hover:text-cyan-300 transition-colors">
                   <Pin className="w-3.5 h-3.5" />
                 </div>
-                <span>30-DAY HOMEPAGE FEATURED</span>
+                <span className="uppercase">{PROMOTION_OPTIONS.pin.message}</span>
               </div>
-              <span>$2,000</span>
+              <span>${PROMOTION_OPTIONS.pin.amount.toLocaleString()}</span>
             </button>
             <button
-              onClick={() => handleSelectTier(3000)}
+              onClick={() => handleSelectType(PROMOTION_OPTIONS['pin-highlight'].type)}
               className="w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center text-[#FFD700] hover:text-[#FFE55C] group"
             >
               <div className="flex items-center gap-3">
                 <div className="w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] text-[#FFD700] transition-colors">
                   <Pin className="w-3.5 h-3.5" />
                 </div>
-                <span>30-DAY HOMEPAGE FEATURED AND HIGHLIGHTED</span>
+                <span className="uppercase">{PROMOTION_OPTIONS['pin-highlight'].message}</span>
               </div>
-              <span>$3,000</span>
+              <span>${PROMOTION_OPTIONS['pin-highlight'].amount.toLocaleString()}</span>
             </button>
           </div>
         </div>
@@ -190,11 +208,11 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
             </div>
             <div className="flex justify-between border-b border-slate-800 pb-2">
               <span className="text-slate-400">PACKAGE:</span>
-              <span className="text-white text-right whitespace-nowrap">{tier === 3000 ? '30-Day Homepage Featured + Highlighted' : '30-Day Homepage Featured'}</span>
+              <span className="text-white text-right whitespace-nowrap">{promotion?.message}</span>
             </div>
             <div className="flex justify-between border-b border-slate-800 pb-2">
-              <span className="text-slate-400">AMOUNT DUE:</span>
-              <span className="text-white">${tier?.toLocaleString()}</span>
+              <span className="text-slate-400">AMOUNT REMAINING:</span>
+              <span className="text-white">${displayedAmount?.toLocaleString()}</span>
             </div>
             <div className="flex justify-between border-b border-slate-800 pb-2">
               <span className="text-slate-400">NETWORK:</span>

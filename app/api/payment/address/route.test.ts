@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { supabaseService } from '@/lib/supabase/service'
 
 const { fromExtendedKeyMock, deriveChildMock } = vi.hoisted(() => ({
   fromExtendedKeyMock: vi.fn(),
@@ -11,48 +12,273 @@ vi.mock('ethers', () => ({
     fromExtendedKey: fromExtendedKeyMock,
   },
 }))
+vi.mock('@/lib/supabase/service', () => ({
+  supabaseService: {
+    from: vi.fn(),
+  },
+}))
 
 import { GET } from './route'
 
 const derivedAddress = '0x1234567890abcdef1234567890abcdef12345678'
+const tokenId = '00000000-0000-4000-8000-000000000001'
+const promotionId = '00000000-0000-4000-8000-000000000002'
+const createdPromotion = { id: promotionId, type: 'pin', amount_paid: 0 }
 
-function createRequest(index: string) {
-  return new Request(`http://localhost/api/payment/address?index=${index}`)
+type QueryResult = {
+  data: unknown
+  error: { message: string; code?: string } | null
+}
+
+function createQueryBuilder(result: QueryResult) {
+  const builder = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    insert: vi.fn(),
+    update: vi.fn(),
+    maybeSingle: vi.fn(),
+    single: vi.fn(),
+  }
+  builder.select.mockReturnValue(builder)
+  builder.eq.mockReturnValue(builder)
+  builder.insert.mockReturnValue(builder)
+  builder.update.mockReturnValue(builder)
+  builder.maybeSingle.mockResolvedValue(result)
+  builder.single.mockResolvedValue(result)
+  return builder
+}
+
+function asQueryBuilder(builder: unknown) {
+  return builder as ReturnType<typeof supabaseService.from>
+}
+
+function mockDatabase(options: {
+  tokenResult?: QueryResult
+  existingResult?: QueryResult
+  insertResult?: QueryResult
+  concurrentResult?: QueryResult
+  updateResult?: QueryResult
+} = {}) {
+  const tokenQuery = createQueryBuilder(options.tokenResult ?? { data: { id: tokenId }, error: null })
+  const pendingQuery = createQueryBuilder(options.existingResult ?? { data: null, error: null })
+  const insertQuery = createQueryBuilder(options.insertResult ?? { data: createdPromotion, error: null })
+  const concurrentQuery = createQueryBuilder(options.concurrentResult ?? { data: createdPromotion, error: null })
+  const updateQuery = createQueryBuilder(options.updateResult ?? { data: { id: promotionId }, error: null })
+  const promotionQueries = [pendingQuery]
+
+  if (!options.existingResult?.data) {
+    promotionQueries.push(insertQuery)
+    if (options.insertResult?.error?.code === '23505') {
+      promotionQueries.push(concurrentQuery)
+    }
+  }
+  promotionQueries.push(updateQuery)
+
+  let promotionIndex = 0
+  vi.mocked(supabaseService.from).mockImplementation((table: string) => {
+    return asQueryBuilder(table === 'tokens' ? tokenQuery : promotionQueries[promotionIndex++])
+  })
+
+  return { tokenQuery, pendingQuery, insertQuery, concurrentQuery, updateQuery }
+}
+
+function createRequest({
+  index = '1',
+  type = 'pin',
+  email = 'operator@example.com',
+}: { index?: string; type?: string; email?: string } = {}) {
+  const params = new URLSearchParams({ index, type, email })
+  return new Request(`http://localhost/api/payment/address?${params}`)
 }
 
 describe('GET /api/payment/address', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(supabaseService.from).mockReset()
     vi.stubEnv('XPUB', 'test-xpub')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     deriveChildMock.mockReturnValue({ address: derivedAddress })
     fromExtendedKeyMock.mockReturnValue({ deriveChild: deriveChildMock })
   })
 
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.restoreAllMocks()
   })
 
-  it('derives and returns only the address for the requested index', async () => {
-    const response = await GET(createRequest('1'))
+  it('creates a pending promotion and returns its address and canonical details', async () => {
+    const { tokenQuery, pendingQuery, insertQuery } = mockDatabase()
+
+    const response = await GET(createRequest({ email: ' Operator@Example.com ' }))
     const json = await response.json()
 
     expect(response.status).toBe(200)
-    expect(json).toEqual({ address: derivedAddress })
+    expect(json).toEqual({
+      address: derivedAddress,
+      promotionId,
+      amountRemaining: 2000,
+    })
+    expect(tokenQuery.eq).toHaveBeenCalledWith('index', 1)
+    expect(pendingQuery.eq).toHaveBeenCalledWith('token_id', tokenId)
+    expect(pendingQuery.eq).toHaveBeenCalledWith('payment_status', 'pending')
+    expect(insertQuery.insert).toHaveBeenCalledWith({
+      token_id: tokenId,
+      type: 'pin',
+      amount_paid: 0,
+      currency: 'USDT',
+      contact_email: 'operator@example.com',
+      payment_status: 'pending',
+    })
     expect(fromExtendedKeyMock).toHaveBeenCalledWith('test-xpub')
     expect(deriveChildMock).toHaveBeenCalledWith(1)
   })
 
+  it('creates a highlighted promotion for the pin-highlight type', async () => {
+    const highlightedPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 0 }
+    const { insertQuery } = mockDatabase({
+      insertResult: { data: highlightedPromotion, error: null },
+    })
+
+    const response = await GET(createRequest({ type: 'pin-highlight' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(3000)
+    expect(insertQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'pin-highlight',
+      amount_paid: 0,
+    }))
+  })
+
+  it('reuses an existing pending promotion and subtracts its paid amount', async () => {
+    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: '500' }
+    const { insertQuery, updateQuery } = mockDatabase({
+      existingResult: { data: existingPromotion, error: null },
+    })
+
+    const response = await GET(createRequest({ type: 'pin-highlight' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({
+      address: derivedAddress,
+      promotionId,
+      amountRemaining: 2500,
+    })
+    expect(insertQuery.insert).not.toHaveBeenCalled()
+    expect(updateQuery.update).not.toHaveBeenCalled()
+  })
+
+  it('changes an existing pending promotion to the client-selected type', async () => {
+    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 500 }
+    const { updateQuery } = mockDatabase({
+      existingResult: { data: existingPromotion, error: null },
+    })
+
+    const response = await GET(createRequest({ type: 'pin' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(1500)
+    expect(updateQuery.update).toHaveBeenCalledWith({ type: 'pin' })
+    expect(updateQuery.eq).toHaveBeenCalledWith('id', promotionId)
+    expect(updateQuery.eq).toHaveBeenCalledWith('payment_status', 'pending')
+  })
+
+  it.each([2000, 2500])('confirms a promotion when its paid amount is %s', async (amountPaid) => {
+    const existingPromotion = { id: promotionId, type: 'pin', amount_paid: amountPaid }
+    const { updateQuery } = mockDatabase({
+      existingResult: { data: existingPromotion, error: null },
+    })
+
+    const response = await GET(createRequest({ type: 'pin' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(0)
+    expect(updateQuery.update).toHaveBeenCalledWith({ payment_status: 'confirmed' })
+  })
+
+  it('changes the type and confirms when the paid amount covers the new price', async () => {
+    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 2500 }
+    const { updateQuery } = mockDatabase({
+      existingResult: { data: existingPromotion, error: null },
+    })
+
+    const response = await GET(createRequest({ type: 'pin' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(0)
+    expect(updateQuery.update).toHaveBeenCalledWith({
+      type: 'pin',
+      payment_status: 'confirmed',
+    })
+  })
+
+  it('loads the winning pending promotion after a concurrent insert conflict', async () => {
+    const concurrentPromotion = { id: promotionId, type: 'pin', amount_paid: 0 }
+    const { concurrentQuery } = mockDatabase({
+      insertResult: { data: null, error: { message: 'duplicate key', code: '23505' } },
+      concurrentResult: { data: concurrentPromotion, error: null },
+    })
+
+    const response = await GET(createRequest())
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.promotionId).toBe(promotionId)
+    expect(json.amountRemaining).toBe(2000)
+    expect(concurrentQuery.maybeSingle).toHaveBeenCalledTimes(1)
+  })
+
   it.each(['', '-1', '1.5', 'abc', '2147483648'])('rejects invalid index %s', async (index) => {
-    const response = await GET(createRequest(index))
+    const response = await GET(createRequest({ index }))
 
     expect(response.status).toBe(400)
+    expect(supabaseService.from).not.toHaveBeenCalled()
     expect(fromExtendedKeyMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['', '2000', '3000', 'abc'])('rejects invalid type %s', async (type) => {
+    const response = await GET(createRequest({ type }))
+
+    expect(response.status).toBe(400)
+    expect(supabaseService.from).not.toHaveBeenCalled()
+  })
+
+  it.each(['', 'invalid', 'a@b'])('rejects invalid email %s', async (email) => {
+    const response = await GET(createRequest({ email }))
+
+    expect(response.status).toBe(400)
+    expect(supabaseService.from).not.toHaveBeenCalled()
   })
 
   it('returns a server error when XPUB is not configured', async () => {
     vi.stubEnv('XPUB', '')
 
-    const response = await GET(createRequest('1'))
+    const response = await GET(createRequest())
+
+    expect(response.status).toBe(500)
+    expect(supabaseService.from).not.toHaveBeenCalled()
+    expect(fromExtendedKeyMock).not.toHaveBeenCalled()
+  })
+
+  it('returns not found when the derivation index has no token', async () => {
+    mockDatabase({ tokenResult: { data: null, error: null } })
+
+    const response = await GET(createRequest())
+
+    expect(response.status).toBe(404)
+    expect(fromExtendedKeyMock).not.toHaveBeenCalled()
+  })
+
+  it('returns a server error when promotion insertion fails', async () => {
+    mockDatabase({
+      insertResult: { data: null, error: { message: 'database unavailable' } },
+    })
+
+    const response = await GET(createRequest())
 
     expect(response.status).toBe(500)
     expect(fromExtendedKeyMock).not.toHaveBeenCalled()
