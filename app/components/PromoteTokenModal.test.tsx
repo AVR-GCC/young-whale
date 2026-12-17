@@ -101,7 +101,7 @@ describe('PromoteTokenModal', () => {
     expect(screen.getByText('$1,600')).toBeDefined()
   })
 
-  it('displays zero when the returned promotion is fully paid', async () => {
+  it('shows the success step when the returned promotion is fully paid', async () => {
     mockPaymentResponses(0)
     render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
 
@@ -111,9 +111,25 @@ describe('PromoteTokenModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
     fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
 
-    expect(await screen.findByText('$0')).toBeDefined()
-    expect(screen.getByText('AMOUNT ALREADY PAID:')).toBeDefined()
-    expect(screen.getByText('$2,000')).toBeDefined()
+    expect(await screen.findByText('[ TOKEN PROMOTED ]')).toBeDefined()
+    expect(screen.getByText('Your token is now promoted.')).toBeDefined()
+    expect(screen.getByText('https://testtoken.example')).toBeDefined()
+    expect(screen.queryByText('[ AWAITING TRANSACTION ]')).toBeNull()
+  })
+
+  it('shows the success step when polling completes the payment', async () => {
+    mockPaymentResponses(500, 0)
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
+
+    fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
+      target: { value: 'operator@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
+    fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
+
+    expect(await screen.findByText('[ TOKEN PROMOTED ]')).toBeDefined()
+    expect(screen.getByText('Your token is now promoted.')).toBeDefined()
+    expect(screen.queryByText('AMOUNT REMAINING:')).toBeNull()
   })
 
   it('does not request an address without a token index', async () => {

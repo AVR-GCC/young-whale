@@ -50,6 +50,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
         if (active) {
           setReceivingAddress(data.address);
           setAmountRemaining(data.amountRemaining);
+          if (data.amountRemaining === 0) setStep(4);
         }
       } catch (error) {
         if (active) {
@@ -71,6 +72,10 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
         if (active) {
           setAmountRemaining(result.amountRemaining);
           console.log(result);
+          if (result.amountRemaining === 0) {
+            setStep(4);
+            return;
+          }
         }
       } catch (error) {
         if (active) console.error('Payment polling failed:', error);
@@ -259,6 +264,18 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
               <div className="w-3.5 h-3.5 border border-cyan-400/20 border-t-cyan-400 rounded-full animate-spin shrink-0"></div>
               <span>TRANSACTION PENDING ON ERC-20</span>
             </div>
+          </div>
+        </div>
+      );
+    case 4:
+      return (
+        <div className="space-y-6 relative text-center">
+          <h2 className="text-xl text-cyan-400 font-oxanium font-extrabold tracking-[2px] uppercase mb-8 text-shadow-sm pt-2">
+            [ TOKEN PROMOTED ]
+          </h2>
+          <div role="status" className="border border-cyan-400/20 bg-cyan-900/10 p-6 space-y-3 font-mono">
+            <p className="text-white text-sm">Your token is now promoted.</p>
+            <p className="text-slate-400 text-xs break-all">{projectUrl || url}</p>
           </div>
         </div>
       );

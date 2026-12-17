@@ -82,8 +82,7 @@ export async function GET(request: Request) {
     }
 
     const amountRemaining = Math.max(PROMOTION_OPTIONS[type].amount - amountPaid - balanceAmount, 0);
-    const price = "10"; // USDT
-    return Response.json({ address, amount: price, balance: balance.toString(), amountRemaining });
+    return Response.json({ address, balance: balance.toString(), amountRemaining });
   } catch (error) {
     console.error('Failed to check payment:', error);
     return Response.json({ error: 'Failed to check payment' }, { status: 500 });
