@@ -3,26 +3,30 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { PromoteTokenModal } from './PromoteTokenModal'
 
 const derivedAddress = '0x1234567890abcdef1234567890abcdef12345678'
-const paymentResult = { address: derivedAddress, amount: '10', balance: '10000000' }
+const paymentResult = { address: derivedAddress, amount: '10', balance: '0', amountRemaining: 2000 }
 const fetchMock = vi.fn()
+
+function mockPaymentResponses(addressAmountRemaining: number, polledAmountRemaining = addressAmountRemaining) {
+  fetchMock.mockImplementation((input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url === '/api/payment/address?index=7&type=pin&email=operator%40example.com') {
+      return Promise.resolve(Response.json({
+        address: derivedAddress,
+        promotionId: '00000000-0000-4000-8000-000000000002',
+        amountRemaining: addressAmountRemaining,
+      }))
+    }
+    if (url === '/api/payment?index=7') {
+      return Promise.resolve(Response.json({ ...paymentResult, amountRemaining: polledAmountRemaining }))
+    }
+    return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+  })
+}
 
 describe('PromoteTokenModal', () => {
   beforeEach(() => {
     fetchMock.mockReset()
-    fetchMock.mockImplementation((input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url === '/api/payment/address?index=7&type=pin&email=operator%40example.com') {
-        return Promise.resolve(Response.json({
-          address: derivedAddress,
-          promotionId: '00000000-0000-4000-8000-000000000002',
-          amountRemaining: 2000,
-        }))
-      }
-      if (url === '/api/payment?index=7') {
-        return Promise.resolve(Response.json(paymentResult))
-      }
-      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
-    })
+    mockPaymentResponses(2000)
     vi.stubGlobal('fetch', fetchMock)
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -62,15 +66,12 @@ describe('PromoteTokenModal', () => {
     expect(screen.getByText(projectUrl)).toBeDefined()
     expect(screen.getByText('$2,000')).toBeDefined()
     expect(await screen.findByText(derivedAddress)).toBeDefined()
+    expect(screen.queryByText('AMOUNT ALREADY PAID:')).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=pin&email=operator%40example.com')
   })
 
   it('shows the amount remaining returned for a reused promotion', async () => {
-    fetchMock.mockImplementationOnce(() => Promise.resolve(Response.json({
-      address: derivedAddress,
-      promotionId: '00000000-0000-4000-8000-000000000002',
-      amountRemaining: 500,
-    })))
+    mockPaymentResponses(500)
     render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
 
     fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
@@ -80,15 +81,28 @@ describe('PromoteTokenModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
 
     expect(await screen.findByText('$500')).toBeDefined()
+    expect(screen.getByText('AMOUNT ALREADY PAID:')).toBeDefined()
+    expect(screen.getByText('$1,500')).toBeDefined()
     expect(screen.getByText('30-Day Homepage Featured')).toBeDefined()
   })
 
+  it('updates the remaining and paid amounts from payment polling', async () => {
+    mockPaymentResponses(500, 400)
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
+
+    fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
+      target: { value: 'operator@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
+    fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
+
+    expect(await screen.findByText('$400')).toBeDefined()
+    expect(screen.getByText('AMOUNT ALREADY PAID:')).toBeDefined()
+    expect(screen.getByText('$1,600')).toBeDefined()
+  })
+
   it('displays zero when the returned promotion is fully paid', async () => {
-    fetchMock.mockImplementationOnce(() => Promise.resolve(Response.json({
-      address: derivedAddress,
-      promotionId: '00000000-0000-4000-8000-000000000002',
-      amountRemaining: 0,
-    })))
+    mockPaymentResponses(0)
     render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
 
     fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
@@ -98,6 +112,8 @@ describe('PromoteTokenModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
 
     expect(await screen.findByText('$0')).toBeDefined()
+    expect(screen.getByText('AMOUNT ALREADY PAID:')).toBeDefined()
+    expect(screen.getByText('$2,000')).toBeDefined()
   })
 
   it('does not request an address without a token index', async () => {

@@ -64,8 +64,14 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
         const response = await fetch(`/api/payment?index=${tokenIndex}`);
         if (!response.ok) throw new Error(`Payment request failed with status ${response.status}`);
 
-        const result: unknown = await response.json();
-        if (active) console.log(result);
+        const result = await response.json() as { amountRemaining?: unknown };
+        if (typeof result.amountRemaining !== 'number' || !Number.isFinite(result.amountRemaining) || result.amountRemaining < 0) {
+          throw new Error('Payment response did not include a valid remaining amount');
+        }
+        if (active) {
+          setAmountRemaining(result.amountRemaining);
+          console.log(result);
+        }
       } catch (error) {
         if (active) console.error('Payment polling failed:', error);
       }
@@ -77,8 +83,12 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
       }
     };
 
-    void loadAddress();
-    void pollPayment();
+    const initializePayment = async () => {
+      await loadAddress();
+      if (active) await pollPayment();
+    };
+
+    void initializePayment();
 
     return () => {
       active = false;
@@ -118,6 +128,9 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
 
   const promotion = type ? PROMOTION_OPTIONS[type] : null;
   const displayedAmount = amountRemaining ?? promotion?.amount;
+  const amountAlreadyPaid = promotion && amountRemaining !== null && amountRemaining < promotion.amount
+    ? promotion.amount - amountRemaining
+    : null;
 
   switch (step) {
     case 1:
@@ -210,6 +223,12 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
               <span className="text-slate-400">PACKAGE:</span>
               <span className="text-white text-right whitespace-nowrap">{promotion?.message}</span>
             </div>
+            {amountAlreadyPaid !== null && (
+              <div className="flex justify-between border-b border-slate-800 pb-2">
+                <span className="text-slate-400">AMOUNT ALREADY PAID:</span>
+                <span className="text-white">${amountAlreadyPaid.toLocaleString()}</span>
+              </div>
+            )}
             <div className="flex justify-between border-b border-slate-800 pb-2">
               <span className="text-slate-400">AMOUNT REMAINING:</span>
               <span className="text-white">${displayedAmount?.toLocaleString()}</span>
