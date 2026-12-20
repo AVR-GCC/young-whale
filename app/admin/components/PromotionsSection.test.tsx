@@ -64,7 +64,7 @@ describe('PromotionsSection', () => {
     expect(screen.getByText('Confirmed Promotions')).toBeDefined()
   })
 
-  it('copies all promoted token indexes comma separated', async () => {
+  it('copies confirmed promotion details as JSON', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     mockFetch.mockResolvedValueOnce({
@@ -85,7 +85,10 @@ describe('PromotionsSection', () => {
     fireEvent.click(screen.getByText('Copy Indexes'))
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith('1, 2')
+      expect(writeText).toHaveBeenCalledWith(JSON.stringify([
+        { index: 1, promotionType: 'pin', promotionId: 'promotion-1' },
+        { index: 2, promotionType: 'pin-highlight', promotionId: 'promotion-2' },
+      ]))
     })
     expect(screen.getByText('Copied!')).toBeDefined()
   })

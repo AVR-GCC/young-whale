@@ -81,13 +81,20 @@ export default function PromotionsSection() {
   }
 
   const copyIndexes = async () => {
-    const indexes = promotions
-      .map((promotion) => getToken(promotion)?.index)
-      .filter((index): index is number => index !== null && index !== undefined)
-      .join(', ')
+    const entries = promotions
+      .map((promotion) => {
+        const index = getToken(promotion)?.index
+        if (index === null || index === undefined) return null
+        return {
+          index,
+          promotionType: promotion.type,
+          promotionId: promotion.id,
+        }
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
 
     try {
-      await navigator.clipboard.writeText(indexes)
+      await navigator.clipboard.writeText(JSON.stringify(entries))
       setCopiedIndexes(true)
       setTimeout(() => setCopiedIndexes(false), 2000)
     } catch {
