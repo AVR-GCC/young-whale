@@ -115,15 +115,7 @@ export default function MessagesSection() {
       setCopiedId(id)
       setTimeout(() => setCopiedId(null), 2000)
     } catch {
-      // Fallback for older browsers
-      const textarea = document.createElement('textarea')
-      textarea.value = text
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-      setCopiedId(id)
-      setTimeout(() => setCopiedId(null), 2000)
+      setError('Failed to copy to clipboard')
     }
   }
 

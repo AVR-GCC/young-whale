@@ -90,6 +90,31 @@ describe('PromotionsSection', () => {
     expect(screen.getByText('Copied!')).toBeDefined()
   })
 
+  it('shows an error when copying token indexes fails', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard unavailable'))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        promotions: mockPromotions,
+        total: 2,
+        totals: { pin: 1, 'pin-highlight': 1 },
+      }),
+    })
+
+    render(<PromotionsSection />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Token One')).toBeDefined()
+    })
+
+    fireEvent.click(screen.getByText('Copy Indexes'))
+
+    await waitFor(() => {
+      expect(screen.getByText('Failed to copy token indexes')).toBeDefined()
+    })
+  })
+
   it('shows empty state when there are no confirmed promotions', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

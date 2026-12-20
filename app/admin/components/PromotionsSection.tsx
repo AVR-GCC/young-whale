@@ -88,16 +88,11 @@ export default function PromotionsSection() {
 
     try {
       await navigator.clipboard.writeText(indexes)
+      setCopiedIndexes(true)
+      setTimeout(() => setCopiedIndexes(false), 2000)
     } catch {
-      const textarea = document.createElement('textarea')
-      textarea.value = indexes
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
+      setError('Failed to copy token indexes')
     }
-    setCopiedIndexes(true)
-    setTimeout(() => setCopiedIndexes(false), 2000)
   }
 
   return (
