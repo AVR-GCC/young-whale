@@ -3,11 +3,13 @@ export const PROMOTION_OPTIONS = {
     type: 'pin',
     message: '30-Day Homepage Featured',
     amount: 2000,
+    duration: 30,
   },
   'pin-highlight': {
     type: 'pin-highlight',
     message: '30-Day Homepage Featured + Highlighted',
     amount: 3000,
+    duration: 30,
   },
 } as const
 

@@ -71,7 +71,6 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
         }
         if (active) {
           setAmountRemaining(result.amountRemaining);
-          console.log(result);
           if (result.amountRemaining === 0) {
             setStep(4);
             return;
@@ -274,7 +273,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
             [ TOKEN PROMOTED ]
           </h2>
           <div role="status" className="border border-cyan-400/20 bg-cyan-900/10 p-6 space-y-3 font-mono">
-            <p className="text-white text-sm">Your token is now promoted.</p>
+            <p className="text-white text-sm">Your token will be promoted by tomorrow.</p>
             <p className="text-slate-400 text-xs break-all">{projectUrl || url}</p>
           </div>
         </div>
