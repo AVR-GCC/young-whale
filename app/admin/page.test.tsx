@@ -36,6 +36,10 @@ vi.mock('./components/MessagesSection', () => ({
   default: () => null,
 }))
 
+vi.mock('./components/PromotionsSection', () => ({
+  default: () => null,
+}))
+
 describe('Admin page', () => {
   beforeEach(() => {
     vi.clearAllMocks()

@@ -101,7 +101,6 @@ describe('GET /api/payment', () => {
     expect(response.status).toBe(200)
     expect(json).toEqual({
       address: derivedAddress,
-      amount: '10',
       balance: '10000000',
       amountRemaining: 1490,
     })

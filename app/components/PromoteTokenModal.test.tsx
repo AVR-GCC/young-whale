@@ -132,7 +132,7 @@ describe('PromoteTokenModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
 
     expect(await screen.findByText('[ TOKEN PROMOTED ]')).toBeDefined()
-    expect(screen.getByText('Your token is now promoted.')).toBeDefined()
+    expect(screen.getByText('Your token will be promoted by tomorrow.')).toBeDefined()
     expect(screen.getByText('https://testtoken.example')).toBeDefined()
     expect(screen.queryByText('[ AWAITING TRANSACTION ]')).toBeNull()
   })
@@ -148,7 +148,7 @@ describe('PromoteTokenModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
 
     expect(await screen.findByText('[ TOKEN PROMOTED ]')).toBeDefined()
-    expect(screen.getByText('Your token is now promoted.')).toBeDefined()
+    expect(screen.getByText('Your token will be promoted by tomorrow.')).toBeDefined()
     expect(screen.queryByText('AMOUNT REMAINING:')).toBeNull()
   })
 
@@ -165,7 +165,7 @@ describe('PromoteTokenModal', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('polls the payment route and prints the result at the final step', async () => {
+  it('polls the payment route at the final step', async () => {
     vi.useFakeTimers()
     render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
 
@@ -179,7 +179,6 @@ describe('PromoteTokenModal', () => {
       await vi.advanceTimersByTimeAsync(0)
     })
 
-    expect(console.log).toHaveBeenCalledWith(paymentResult)
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment?index=7')).toHaveLength(1)
 
     await act(async () => {
@@ -187,7 +186,6 @@ describe('PromoteTokenModal', () => {
     })
 
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/payment?index=7')).toHaveLength(2)
-    expect(console.log).toHaveBeenCalledTimes(2)
   })
 
   it('resets the promotion flow when reopened', () => {
