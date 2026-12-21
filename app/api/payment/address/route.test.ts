@@ -23,7 +23,8 @@ import { GET } from './route'
 const derivedAddress = '0x1234567890abcdef1234567890abcdef12345678'
 const tokenId = '00000000-0000-4000-8000-000000000001'
 const promotionId = '00000000-0000-4000-8000-000000000002'
-const createdPromotion = { id: promotionId, type: 'pin', amount_paid: 0 }
+const websiteUrl = 'https://testtoken.example'
+const createdPromotion = { id: promotionId, type: 'pin', amount_paid: 0, website_url: websiteUrl }
 
 type QueryResult = {
   data: unknown
@@ -86,8 +87,9 @@ function createRequest({
   index = '1',
   type = 'pin',
   email = 'operator@example.com',
-}: { index?: string; type?: string; email?: string } = {}) {
-  const params = new URLSearchParams({ index, type, email })
+  url = websiteUrl,
+}: { index?: string; type?: string; email?: string; url?: string } = {}) {
+  const params = new URLSearchParams({ index, type, email, url })
   return new Request(`http://localhost/api/payment/address?${params}`)
 }
 
@@ -127,6 +129,7 @@ describe('GET /api/payment/address', () => {
       amount_paid: 0,
       currency: 'USDT',
       contact_email: 'operator@example.com',
+      website_url: websiteUrl,
       payment_status: 'pending',
     })
     expect(fromExtendedKeyMock).toHaveBeenCalledWith('test-xpub')
@@ -134,7 +137,7 @@ describe('GET /api/payment/address', () => {
   })
 
   it('creates a highlighted promotion for the pin-highlight type', async () => {
-    const highlightedPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 0 }
+    const highlightedPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 0, website_url: websiteUrl }
     const { insertQuery } = mockDatabase({
       insertResult: { data: highlightedPromotion, error: null },
     })
@@ -151,7 +154,7 @@ describe('GET /api/payment/address', () => {
   })
 
   it('creates a tip promotion with its configured price', async () => {
-    const tipPromotion = { id: promotionId, type: 'tip', amount_paid: 0 }
+    const tipPromotion = { id: promotionId, type: 'tip', amount_paid: 0, website_url: websiteUrl }
     const { insertQuery } = mockDatabase({
       insertResult: { data: tipPromotion, error: null },
     })
@@ -167,8 +170,20 @@ describe('GET /api/payment/address', () => {
     }))
   })
 
+  it('updates the website url of an existing pending promotion when it changes', async () => {
+    const existingPromotion = { id: promotionId, type: 'pin', amount_paid: 500, website_url: 'https://old.example' }
+    const { updateQuery } = mockDatabase({
+      existingResult: { data: existingPromotion, error: null },
+    })
+
+    const response = await GET(createRequest())
+
+    expect(response.status).toBe(200)
+    expect(updateQuery.update).toHaveBeenCalledWith({ website_url: websiteUrl })
+  })
+
   it('reuses an existing pending promotion and subtracts its paid amount', async () => {
-    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: '500' }
+    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: '500', website_url: websiteUrl }
     const { insertQuery, updateQuery } = mockDatabase({
       existingResult: { data: existingPromotion, error: null },
     })
@@ -187,7 +202,7 @@ describe('GET /api/payment/address', () => {
   })
 
   it('changes an existing pending promotion to the client-selected type', async () => {
-    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 500 }
+    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 500, website_url: websiteUrl }
     const { updateQuery } = mockDatabase({
       existingResult: { data: existingPromotion, error: null },
     })
@@ -203,7 +218,7 @@ describe('GET /api/payment/address', () => {
   })
 
   it.each([2000, 2500])('confirms a promotion when its paid amount is %s', async (amountPaid) => {
-    const existingPromotion = { id: promotionId, type: 'pin', amount_paid: amountPaid }
+    const existingPromotion = { id: promotionId, type: 'pin', amount_paid: amountPaid, website_url: websiteUrl }
     const { updateQuery } = mockDatabase({
       existingResult: { data: existingPromotion, error: null },
     })
@@ -217,7 +232,7 @@ describe('GET /api/payment/address', () => {
   })
 
   it('changes the type and confirms when the paid amount covers the new price', async () => {
-    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 2500 }
+    const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 2500, website_url: websiteUrl }
     const { updateQuery } = mockDatabase({
       existingResult: { data: existingPromotion, error: null },
     })
@@ -234,7 +249,7 @@ describe('GET /api/payment/address', () => {
   })
 
   it('loads the winning pending promotion after a concurrent insert conflict', async () => {
-    const concurrentPromotion = { id: promotionId, type: 'pin', amount_paid: 0 }
+    const concurrentPromotion = { id: promotionId, type: 'pin', amount_paid: 0, website_url: websiteUrl }
     const { concurrentQuery } = mockDatabase({
       insertResult: { data: null, error: { message: 'duplicate key', code: '23505' } },
       concurrentResult: { data: concurrentPromotion, error: null },
@@ -259,6 +274,13 @@ describe('GET /api/payment/address', () => {
 
   it.each(['', '2000', '3000', 'abc'])('rejects invalid type %s', async (type) => {
     const response = await GET(createRequest({ type }))
+
+    expect(response.status).toBe(400)
+    expect(supabaseService.from).not.toHaveBeenCalled()
+  })
+
+  it('rejects a missing website url', async () => {
+    const response = await GET(createRequest({ url: '' }))
 
     expect(response.status).toBe(400)
     expect(supabaseService.from).not.toHaveBeenCalled()

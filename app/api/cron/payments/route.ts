@@ -10,6 +10,7 @@ const USDT_DECIMALS = 6
 
 type JoinedToken = {
   index: number | null
+  website_url?: string | null
 }
 
 type PendingPromotion = {
@@ -17,6 +18,7 @@ type PendingPromotion = {
   token_id: string
   type: string
   amount_paid: number | string | null
+  website_url?: string | null
   tokens: JoinedToken | JoinedToken[] | null
 }
 
@@ -66,7 +68,7 @@ export async function GET(request: Request) {
   try {
     const { data, error } = await supabaseService
       .from('promotions')
-      .select('id, token_id, type, amount_paid, tokens(index)')
+      .select('id, token_id, type, amount_paid, website_url, tokens(index, website_url)')
       .eq('payment_status', 'pending')
 
     if (error) {
@@ -150,9 +152,14 @@ export async function GET(request: Request) {
         }
 
         if (updatedPromotion) {
+          const tokenUpdate: { is_promoted: boolean; website_url?: string } = { is_promoted: true }
+          if (promotion.website_url && !token?.website_url) {
+            tokenUpdate.website_url = promotion.website_url
+          }
+
           const { error: tokenUpdateError } = await supabaseService
             .from('tokens')
-            .update({ is_promoted: true })
+            .update(tokenUpdate)
             .eq('id', promotion.token_id)
 
           if (tokenUpdateError) {

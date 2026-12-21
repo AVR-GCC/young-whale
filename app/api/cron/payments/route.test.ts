@@ -176,6 +176,55 @@ describe('GET /api/cron/payments', () => {
     expect(tokenQueries[0].eq).toHaveBeenCalledWith('id', 'token-1')
   })
 
+  it('adds the promotion website url to the token when it has none', async () => {
+    const { tokenQueries } = mockDatabase({
+      promotions: {
+        data: [{
+          id: 'promotion-1',
+          token_id: 'token-1',
+          type: 'pin',
+          amount_paid: 0,
+          website_url: 'https://testtoken.example',
+          tokens: { index: 7, website_url: null },
+        }],
+        error: null,
+      },
+      updates: [{ data: { id: 'promotion-1' }, error: null }],
+      tokenUpdates: [{ data: null, error: null }],
+    })
+
+    const response = await GET(createRequest('Bearer test-cron-secret'))
+
+    expect(response.status).toBe(200)
+    expect(tokenQueries[0].update).toHaveBeenCalledWith({
+      is_promoted: true,
+      website_url: 'https://testtoken.example',
+    })
+  })
+
+  it('does not overwrite an existing token website url', async () => {
+    const { tokenQueries } = mockDatabase({
+      promotions: {
+        data: [{
+          id: 'promotion-1',
+          token_id: 'token-1',
+          type: 'pin',
+          amount_paid: 0,
+          website_url: 'https://promotion.example',
+          tokens: { index: 7, website_url: 'https://original.example' },
+        }],
+        error: null,
+      },
+      updates: [{ data: { id: 'promotion-1' }, error: null }],
+      tokenUpdates: [{ data: null, error: null }],
+    })
+
+    const response = await GET(createRequest('Bearer test-cron-secret'))
+
+    expect(response.status).toBe(200)
+    expect(tokenQueries[0].update).toHaveBeenCalledWith({ is_promoted: true })
+  })
+
   it('does not confirm a promotion when the safe balance is insufficient', async () => {
     balanceOfMock.mockResolvedValue(BigInt(1999_000000))
     mockDatabase({

@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   const index = Number(indexParam)
   const type = searchParams.get('type')
   const email = searchParams.get('email')?.trim().toLowerCase()
+  const websiteUrl = searchParams.get('url')?.trim()
 
   if (!indexParam || !Number.isSafeInteger(index) || index < 0 || index >= 0x80000000) {
     return Response.json({ error: 'Invalid derivation index' }, { status: 400 })
@@ -25,6 +26,10 @@ export async function GET(request: Request) {
 
   if (!email || !EMAIL_PATTERN.test(email)) {
     return Response.json({ error: 'Invalid email address' }, { status: 400 })
+  }
+
+  if (!websiteUrl) {
+    return Response.json({ error: 'Invalid website URL' }, { status: 400 })
   }
 
   const xpub = process.env.XPUB
@@ -50,7 +55,7 @@ export async function GET(request: Request) {
 
     const { data: existingPromotion, error: existingPromotionError } = await supabaseService
       .from('promotions')
-      .select('id, type, amount_paid')
+      .select('id, type, amount_paid, website_url')
       .eq('token_id', token.id)
       .eq('payment_status', 'pending')
       .maybeSingle()
@@ -71,15 +76,16 @@ export async function GET(request: Request) {
           amount_paid: 0,
           currency: 'USDT',
           contact_email: email,
+          website_url: websiteUrl,
           payment_status: 'pending',
         })
-        .select('id, type, amount_paid')
+        .select('id, type, amount_paid, website_url')
         .single()
 
       if (insertError?.code === '23505') {
         const { data: concurrentPromotion, error: concurrentPromotionError } = await supabaseService
           .from('promotions')
-          .select('id, type, amount_paid')
+          .select('id, type, amount_paid, website_url')
           .eq('token_id', token.id)
           .eq('payment_status', 'pending')
           .maybeSingle()
@@ -107,10 +113,14 @@ export async function GET(request: Request) {
     }
 
     const amountRemaining = Math.max(PROMOTION_OPTIONS[type].amount - amountPaid, 0)
-    const updates: { type?: PromotionType; payment_status?: 'confirmed' } = {}
+    const updates: { type?: PromotionType; payment_status?: 'confirmed'; website_url?: string } = {}
 
     if (promotion.type !== type) {
       updates.type = type
+    }
+
+    if (promotion.website_url !== websiteUrl) {
+      updates.website_url = websiteUrl
     }
 
     if (amountRemaining === 0) {

@@ -13,7 +13,7 @@ function mockPaymentResponses(
 ) {
   fetchMock.mockImplementation((input: RequestInfo | URL) => {
     const url = String(input)
-    if (url === `/api/payment/address?index=7&type=${promotionType}&email=operator%40example.com`) {
+    if (url === `/api/payment/address?index=7&type=${promotionType}&email=operator%40example.com&url=https%3A%2F%2Ftesttoken.example`) {
       return Promise.resolve(Response.json({
         address: derivedAddress,
         promotionId: '00000000-0000-4000-8000-000000000002',
@@ -71,7 +71,7 @@ describe('PromoteTokenModal', () => {
     expect(screen.getByText('$2,000')).toBeDefined()
     expect(await screen.findByText(derivedAddress)).toBeDefined()
     expect(screen.queryByText('AMOUNT ALREADY PAID:')).toBeNull()
-    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=pin&email=operator%40example.com')
+    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=pin&email=operator%40example.com&url=https%3A%2F%2Ftesttoken.example')
   })
 
   it('supports selecting the tip promotion', async () => {
@@ -87,7 +87,7 @@ describe('PromoteTokenModal', () => {
     expect(await screen.findByText(derivedAddress)).toBeDefined()
     expect(screen.getByText('Show appreciation')).toBeDefined()
     expect(screen.getByText('$5')).toBeDefined()
-    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=tip&email=operator%40example.com')
+    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=tip&email=operator%40example.com&url=https%3A%2F%2Ftesttoken.example')
   })
 
   it('shows the amount remaining returned for a reused promotion', async () => {

@@ -36,6 +36,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
           index: String(tokenIndex),
           type,
           email,
+          url: projectUrl || url,
         });
         const response = await fetch(`/api/payment/address?${params}`);
         if (!response.ok) throw new Error(`Address request failed with status ${response.status}`);
@@ -98,7 +99,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
       active = false;
       if (pollTimeout) clearTimeout(pollTimeout);
     };
-  }, [step, tokenIndex, type, email]);
+  }, [step, tokenIndex, type, email, projectUrl, url]);
 
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
