@@ -277,6 +277,20 @@ describe('TokenTerminal', () => {
     expect(openSubmitModal).toHaveBeenCalledWith(mockToken.website_url, mockToken.index)
   })
 
+  it('hides promote button when token has an active pin-highlight promotion', () => {
+    const highlightedToken = { ...mockToken, is_promoted: true, promotion_type: 'pin-highlight' as unknown as TokenWithHashtags['promotion_type'] }
+    render(<TokenTerminal themeColor="#ff0000" token={highlightedToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} />)
+    expect(document.querySelector('.lucide-rocket')).toBeNull()
+  })
+
+  it('shows promote button for non-promoted or other promotion types', () => {
+    const pinToken = { ...mockToken, is_promoted: true, promotion_type: 'pin' as unknown as TokenWithHashtags['promotion_type'] }
+    const { rerender } = render(<TokenTerminal themeColor="#ff0000" token={pinToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} />)
+    expect(document.querySelector('.lucide-rocket')).not.toBeNull()
+    rerender(<TokenTerminal themeColor="#ff0000" token={mockToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} />)
+    expect(document.querySelector('.lucide-rocket')).not.toBeNull()
+  })
+
   it('calls closeTerminalAction when close button is clicked', () => {
     const closeTerminalAction = vi.fn()
     render(<TokenTerminal themeColor="#ff0000" token={mockToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} closeTerminalAction={closeTerminalAction} />)

@@ -65,6 +65,7 @@ export default function TokenTerminal({
   const isPresale = token.category === 'Presale';
   const symbol = token.symbol;
   const socials = token.social_links;
+  const hasPinHighlightPromotion = token.is_promoted && (token.promotion_type as string | null | undefined) === 'pin-highlight';
 
   const labelAndLiveIndicator = (
     <div className="flex flex-wrap items-center gap-2">
@@ -101,17 +102,19 @@ export default function TokenTerminal({
       </CustomTooltip>
 
       {/* Promote */}
-      <CustomTooltip content="Token creator or early backer? Promote this project in the homepage featured zone for 30 days." position="bottom-end" borderColor={themeColor}>
-        <div
-          className="group relative flex items-center justify-center transition-all duration-300 cursor-pointer p-1.5 rounded-md hover:bg-white/10"
-          onClick={(e) => {
-            e.stopPropagation();
-            openSubmitModal?.(token.website_url, token.index);
-          }}
-        >
-          <Rocket className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
-        </div>
-      </CustomTooltip>
+      {!hasPinHighlightPromotion && (
+        <CustomTooltip content="Token creator or early backer? Promote this project in the homepage featured zone for 30 days." position="bottom-end" borderColor={themeColor}>
+          <div
+            className="group relative flex items-center justify-center transition-all duration-300 cursor-pointer p-1.5 rounded-md hover:bg-white/10"
+            onClick={(e) => {
+              e.stopPropagation();
+              openSubmitModal?.(token.website_url, token.index);
+            }}
+          >
+            <Rocket className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
+          </div>
+        </CustomTooltip>
+      )}
 
       {/* Close */}
       {!!closeTerminalAction && (
