@@ -116,6 +116,7 @@ export interface Token {
 // Token with hashtags joined — used in frontend feeds
 export interface TokenWithHashtags extends Token {
   hashtags: Hashtag[]
+  promotion_type?: PromotionType | null
 }
 
 export interface TokenHashtag {

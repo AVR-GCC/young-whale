@@ -12,6 +12,11 @@ const TOKEN_SELECTION = `*,
   token_hashtags(
     hashtags(id, name, slug, is_active, created_at)
   )`
+const PROMOTED_TOKEN_SELECTION = `*,
+  token_hashtags(
+    hashtags(id, name, slug, is_active, created_at)
+  ),
+  promotions!inner(type)`
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
 
@@ -21,6 +26,9 @@ type TokenRow = TokenWithHashtags & {
   token_hashtags?: {
     hashtags: TokenWithHashtags['hashtags'][number]
   }[]
+}
+type PromotedTokenRow = TokenRow & {
+  promotions?: { type: TokenWithHashtags['promotion_type'] } | { type: TokenWithHashtags['promotion_type'] }[]
 }
 type Cursor = {
   publishedAt: string
@@ -69,6 +77,15 @@ function mapToken(token: TokenRow): TokenWithHashtags {
   }
 }
 
+function mapPromotedToken(token: PromotedTokenRow): TokenWithHashtags {
+  const { promotions, ...tokenRow } = token
+  const promotion = Array.isArray(promotions) ? promotions[0] : promotions
+  return {
+    ...mapToken(tokenRow),
+    promotion_type: promotion?.type ?? null,
+  }
+}
+
 function getCursorFilter(cursor: Cursor) {
   return `published_at.lt.${cursor.publishedAt},and(published_at.eq.${cursor.publishedAt},id.lt.${cursor.id})`
 }
@@ -112,9 +129,10 @@ async function fetchPromotedTokens() {
   while (true) {
     let query = supabaseService
       .from('tokens')
-      .select(TOKEN_SELECTION)
+      .select(PROMOTED_TOKEN_SELECTION)
       .not('published_at', 'is', null)
       .eq('is_promoted', true)
+      .eq('promotions.is_active', true)
 
     if (cursor) {
       query = query.or(getCursorFilter(cursor))
@@ -127,7 +145,7 @@ async function fetchPromotedTokens() {
 
     if (error) throw new Error(error.message)
 
-    const page = ((data ?? []) as TokenRow[]).map(mapToken)
+    const page = ((data ?? []) as PromotedTokenRow[]).map(mapPromotedToken)
     tokens.push(...page)
 
     const lastToken = page.at(-1)

@@ -95,8 +95,31 @@ describe('GET /api/tokens/public', () => {
       expect(builder.order).toHaveBeenCalledWith('published_at', { ascending: false })
       expect(builder.order).toHaveBeenCalledWith('id', { ascending: false })
     })
+    expect(builders[4].select).toHaveBeenCalledWith(expect.stringContaining('promotions!inner(type)'))
     expect(builders[4].eq).toHaveBeenCalledWith('is_promoted', true)
+    expect(builders[4].eq).toHaveBeenCalledWith('promotions.is_active', true)
     expect(builders[4].limit).toHaveBeenCalledWith(1000)
+  })
+
+  it('includes the active promotion type on promoted tokens', async () => {
+    const promotedToken = {
+      ...makeToken('Tech', 1, undefined, true),
+      promotions: [{ type: 'pin-highlight' }],
+    }
+    const builders = [
+      createMockQueryBuilder({ data: [], error: null }),
+      createMockQueryBuilder({ data: [], error: null }),
+      createMockQueryBuilder({ data: [], error: null }),
+      createMockQueryBuilder({ data: [], error: null }),
+      createMockQueryBuilder({ data: [promotedToken], error: null }),
+    ]
+    mockBuilders(builders)
+
+    const response = await GET(new Request('http://localhost/api/tokens/public'))
+    const json = await response.json()
+
+    expect(json.tokens).toHaveLength(1)
+    expect(json.tokens[0].promotion_type).toBe('pin-highlight')
   })
 
   it('caps each category independently and returns a cursor when more rows exist', async () => {
