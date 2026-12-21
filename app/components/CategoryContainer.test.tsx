@@ -556,6 +556,51 @@ describe('CategoryContainer', () => {
     })
   })
 
+  it('treats tipped tokens as unpromoted when ordering tokens', () => {
+    const tippedToken = {
+      ...mockTokens[0],
+      id: 'tipped-token',
+      name: 'Tipped',
+      display_name: 'Tipped',
+      symbol: 'TIP',
+      slug: 'tipped',
+      short_description: 'Tipped token',
+      is_promoted: true,
+      promotion_type: 'tip' as unknown as TokenWithHashtags['promotion_type'],
+    }
+    const promotedToken = {
+      ...mockTokens[0],
+      id: 'promoted-token',
+      name: 'Promoted',
+      display_name: 'Promoted',
+      symbol: 'PRO',
+      slug: 'promoted',
+      short_description: 'Promoted token',
+      is_promoted: true,
+      promotion_type: 'pin' as unknown as TokenWithHashtags['promotion_type'],
+    }
+
+    render(
+      <CategoryContainer
+        category={categories[0]}
+        tokenCount={7}
+        tokens={[tippedToken, ...mockTokens.slice(0, 5), promotedToken]}
+        selectedToken={null}
+        setSelectedTokenAction={mockSetSelectedToken}
+        loading={false}
+        isMobile={false}
+        chainIcons={chainIcons}
+        chainExplorers={chainExplorers}
+      />
+    )
+
+    const tipped = screen.getAllByText('Tipped')[0]
+    const promoted = screen.getAllByText('Promoted')[0]
+    const plus = screen.getByText('+')
+    expect(tipped.compareDocumentPosition(plus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(plus.compareDocumentPosition(promoted) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('renders promoted tokens after the separator when not isMobile', () => {
     render(
       <CategoryContainer

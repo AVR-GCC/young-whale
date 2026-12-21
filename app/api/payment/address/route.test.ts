@@ -150,6 +150,23 @@ describe('GET /api/payment/address', () => {
     }))
   })
 
+  it('creates a tip promotion with its configured price', async () => {
+    const tipPromotion = { id: promotionId, type: 'tip', amount_paid: 0 }
+    const { insertQuery } = mockDatabase({
+      insertResult: { data: tipPromotion, error: null },
+    })
+
+    const response = await GET(createRequest({ type: 'tip' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(5)
+    expect(insertQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'tip',
+      amount_paid: 0,
+    }))
+  })
+
   it('reuses an existing pending promotion and subtracts its paid amount', async () => {
     const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: '500' }
     const { insertQuery, updateQuery } = mockDatabase({

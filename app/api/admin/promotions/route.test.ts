@@ -56,6 +56,16 @@ const mockPromotions = [
     created_at: '2024-01-03T00:00:00Z',
     tokens: { name: 'Token Three', symbol: 'THREE', website_url: 'https://three.example.com', index: 3 },
   },
+  {
+    id: 'promotion-4',
+    type: 'tip',
+    contact_email: 'four@example.com',
+    payment_status: 'confirmed',
+    amount_paid: 5,
+    currency: 'USDT',
+    created_at: '2024-01-04T00:00:00Z',
+    tokens: { name: 'Token Four', symbol: 'FOUR', website_url: 'https://four.example.com', index: 4 },
+  },
 ]
 
 describe('GET /api/admin/promotions', () => {
@@ -75,9 +85,9 @@ describe('GET /api/admin/promotions', () => {
     expect(response.status).toBe(200)
     expect(supabaseService.from).toHaveBeenCalledWith('promotions')
     expect(builder.eq).toHaveBeenCalledWith('payment_status', 'confirmed')
-    expect(json.promotions).toHaveLength(3)
-    expect(json.total).toBe(3)
-    expect(json.totals).toEqual({ pin: 2, 'pin-highlight': 1 })
+    expect(json.promotions).toHaveLength(4)
+    expect(json.total).toBe(4)
+    expect(json.totals).toEqual({ tip: 1, pin: 2, 'pin-highlight': 1 })
   })
 
   it('returns zero totals when there are no confirmed promotions', async () => {
@@ -92,7 +102,7 @@ describe('GET /api/admin/promotions', () => {
     expect(response.status).toBe(200)
     expect(json.promotions).toHaveLength(0)
     expect(json.total).toBe(0)
-    expect(json.totals).toEqual({ pin: 0, 'pin-highlight': 0 })
+    expect(json.totals).toEqual({ tip: 0, pin: 0, 'pin-highlight': 0 })
   })
 
   it('handles database errors', async () => {

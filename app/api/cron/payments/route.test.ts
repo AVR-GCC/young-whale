@@ -262,6 +262,41 @@ describe('GET /api/cron/payments', () => {
     })
   })
 
+  it('confirms a tip promotion and expires it after its short duration', async () => {
+    const now = new Date('2026-12-20T12:00:00.000Z')
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    balanceOfMock.mockResolvedValue(BigInt(5_000000))
+    const { updateQueries, tokenQueries } = mockDatabase({
+      promotions: {
+        data: [{
+          id: 'promotion-tip',
+          token_id: 'token-1',
+          type: 'tip',
+          amount_paid: 0,
+          tokens: { index: 7 },
+        }],
+        error: null,
+      },
+      updates: [{ data: { id: 'promotion-tip' }, error: null }],
+      tokenUpdates: [{ data: null, error: null }],
+    })
+
+    const response = await GET(createRequest('Bearer test-cron-secret'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({ checked: 1, confirmed: 1, failed: 0 })
+    expect(updateQueries[0].update).toHaveBeenCalledWith({
+      payment_status: 'confirmed',
+      is_active: true,
+      invoice_id: lastTransactionHash,
+      starts_at: '2026-12-20T12:00:00.000Z',
+      expires_at: '2026-12-20T12:20:00.000Z',
+    })
+    expect(tokenQueries[0].update).toHaveBeenCalledWith({ is_promoted: true })
+  })
+
   it('uses the most recent transfer returned for the payment address', async () => {
     const earlierTransactionHash = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     providerSendMock.mockResolvedValue({

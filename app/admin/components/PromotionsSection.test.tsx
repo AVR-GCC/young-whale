@@ -26,6 +26,16 @@ const mockPromotions = [
     created_at: '2024-01-03T00:00:00Z',
     tokens: { name: 'Token Two', symbol: 'TWO', website_url: 'https://two.example.com', index: 2 },
   },
+  {
+    id: 'promotion-3',
+    type: 'tip',
+    contact_email: 'three@example.com',
+    payment_status: 'confirmed',
+    amount_paid: 5,
+    currency: 'USDT',
+    created_at: '2024-01-04T00:00:00Z',
+    tokens: { name: 'Token Three', symbol: 'THREE', website_url: 'https://three.example.com', index: 3 },
+  },
 ]
 
 describe('PromotionsSection', () => {
@@ -39,8 +49,8 @@ describe('PromotionsSection', () => {
       ok: true,
       json: async () => ({
         promotions: mockPromotions,
-        total: 2,
-        totals: { pin: 1, 'pin-highlight': 1 },
+        total: 3,
+        totals: { tip: 1, pin: 1, 'pin-highlight': 1 },
       }),
     })
 
@@ -61,6 +71,11 @@ describe('PromotionsSection', () => {
     expect(screen.getByText('TWO')).toBeDefined()
     expect(screen.getByText('https://two.example.com')).toBeDefined()
     expect(screen.getByText('two@example.com')).toBeDefined()
+    expect(screen.getByText('Token Three')).toBeDefined()
+    expect(screen.getByText('THREE')).toBeDefined()
+    expect(screen.getByText('three@example.com')).toBeDefined()
+    expect(screen.getByText('tip')).toBeDefined()
+    expect(screen.getAllByText('Show appreciation')).toHaveLength(2)
     expect(screen.getByText('Confirmed Promotions')).toBeDefined()
   })
 
@@ -71,8 +86,8 @@ describe('PromotionsSection', () => {
       ok: true,
       json: async () => ({
         promotions: mockPromotions,
-        total: 2,
-        totals: { pin: 1, 'pin-highlight': 1 },
+        total: 3,
+        totals: { tip: 1, pin: 1, 'pin-highlight': 1 },
       }),
     })
 
@@ -88,6 +103,7 @@ describe('PromotionsSection', () => {
       expect(writeText).toHaveBeenCalledWith(JSON.stringify([
         { index: 1, promotionType: 'pin', promotionId: 'promotion-1' },
         { index: 2, promotionType: 'pin-highlight', promotionId: 'promotion-2' },
+        { index: 3, promotionType: 'tip', promotionId: 'promotion-3' },
       ]))
     })
     expect(screen.getByText('Copied!')).toBeDefined()
@@ -100,8 +116,8 @@ describe('PromotionsSection', () => {
       ok: true,
       json: async () => ({
         promotions: mockPromotions,
-        total: 2,
-        totals: { pin: 1, 'pin-highlight': 1 },
+        total: 3,
+        totals: { tip: 1, pin: 1, 'pin-highlight': 1 },
       }),
     })
 
@@ -124,7 +140,7 @@ describe('PromotionsSection', () => {
       json: async () => ({
         promotions: [],
         total: 0,
-        totals: { pin: 0, 'pin-highlight': 0 },
+        totals: { tip: 0, pin: 0, 'pin-highlight': 0 },
       }),
     })
 

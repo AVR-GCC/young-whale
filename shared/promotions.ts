@@ -28,5 +28,5 @@ export const PROMOTION_OPTIONS = {
 export type PromotionType = keyof typeof PROMOTION_OPTIONS
 
 export function isPromotionType(type: unknown): type is PromotionType {
-  return type === 'pin' || type === 'pin-highlight'
+  return type === 'tip' || type === 'pin' || type === 'pin-highlight'
 }

@@ -122,6 +122,25 @@ describe('GET /api/tokens/public', () => {
     expect(json.tokens[0].promotion_type).toBe('pin-highlight')
   })
 
+  it('includes the tip promotion type on tipped tokens', async () => {
+    const tippedToken = {
+      ...makeToken('Tech', 1, undefined, true),
+      promotions: [{ type: 'tip' }],
+    }
+    const builders = [
+      createMockQueryBuilder({ data: [tippedToken], error: null }),
+      ...categories.slice(1).map(() => createMockQueryBuilder({ data: [], error: null })),
+      createMockQueryBuilder({ data: [tippedToken], error: null }),
+    ]
+    mockBuilders(builders)
+
+    const response = await GET(new Request('http://localhost/api/tokens/public'))
+    const json = await response.json()
+
+    expect(json.tokens).toHaveLength(1)
+    expect(json.tokens[0].promotion_type).toBe('tip')
+  })
+
   it('caps each category independently and returns a cursor when more rows exist', async () => {
     const builders = [
       createMockQueryBuilder({ data: Array.from({ length: 51 }, (_, index) => makeToken('Tech', index + 1)), error: null }),

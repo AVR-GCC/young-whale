@@ -124,6 +124,23 @@ describe('GET /api/payment', () => {
     expect(json.amountRemaining).toBe(2490)
   })
 
+  it('uses the tip price when checking a tip promotion', async () => {
+    balanceOfMock.mockResolvedValue(BigInt(1000000))
+    mockDatabase({
+      promotionResult: { data: { type: 'tip', amount_paid: 2 }, error: null },
+    })
+
+    const response = await GET(createRequest('7'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({
+      address: derivedAddress,
+      balance: '1000000',
+      amountRemaining: 2,
+    })
+  })
+
   it('clamps the amount remaining to zero after an overpayment', async () => {
     mockDatabase({
       promotionResult: { data: { type: 'pin', amount_paid: 1995 }, error: null },

@@ -6,10 +6,14 @@ const derivedAddress = '0x1234567890abcdef1234567890abcdef12345678'
 const paymentResult = { address: derivedAddress, amount: '10', balance: '0', amountRemaining: 2000 }
 const fetchMock = vi.fn()
 
-function mockPaymentResponses(addressAmountRemaining: number, polledAmountRemaining = addressAmountRemaining) {
+function mockPaymentResponses(
+  addressAmountRemaining: number,
+  polledAmountRemaining = addressAmountRemaining,
+  promotionType = 'pin'
+) {
   fetchMock.mockImplementation((input: RequestInfo | URL) => {
     const url = String(input)
-    if (url === '/api/payment/address?index=7&type=pin&email=operator%40example.com') {
+    if (url === `/api/payment/address?index=7&type=${promotionType}&email=operator%40example.com`) {
       return Promise.resolve(Response.json({
         address: derivedAddress,
         promotionId: '00000000-0000-4000-8000-000000000002',
@@ -68,6 +72,22 @@ describe('PromoteTokenModal', () => {
     expect(await screen.findByText(derivedAddress)).toBeDefined()
     expect(screen.queryByText('AMOUNT ALREADY PAID:')).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=pin&email=operator%40example.com')
+  })
+
+  it('supports selecting the tip promotion', async () => {
+    mockPaymentResponses(5, 5, 'tip')
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} />)
+
+    fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
+      target: { value: 'operator@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
+    fireEvent.click(screen.getByRole('button', { name: /Show appreciation/ }))
+
+    expect(await screen.findByText(derivedAddress)).toBeDefined()
+    expect(screen.getByText('Show appreciation')).toBeDefined()
+    expect(screen.getByText('$5')).toBeDefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=tip&email=operator%40example.com')
   })
 
   it('shows the amount remaining returned for a reused promotion', async () => {
