@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Pin, X } from 'lucide-react';
+import { ArrowLeft, Pin, Heart, X } from 'lucide-react';
 import { SubmitButton } from './SubmitButton';
 import { PROMOTION_OPTIONS, type PromotionType } from '@/shared/promotions';
 
@@ -179,30 +179,21 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
             [ SELECT PROMOTION ]
           </h2>
           <div className="space-y-4">
-            <button
-              onClick={() => handleSelectType(PROMOTION_OPTIONS.pin.type)}
-              className="w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center text-slate-300 hover:text-cyan-300 group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] text-slate-300 group-hover:text-cyan-300 transition-colors">
-                  <Pin className="w-3.5 h-3.5" />
+            {(Object.values(PROMOTION_OPTIONS) as (typeof PROMOTION_OPTIONS)[PromotionType][]).map((option) => (
+              <button
+                key={option.type}
+                onClick={() => handleSelectType(option.type)}
+                className={`w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center group ${option.textClassName}`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] transition-colors ${option.iconClassName}`}>
+                    {option.type.includes('pin') ? <Pin className="w-3.5 h-3.5" /> : <Heart className="w-3.5 h-3.5" />}
+                  </div>
+                  <span className="uppercase">{option.message}</span>
                 </div>
-                <span className="uppercase">{PROMOTION_OPTIONS.pin.message}</span>
-              </div>
-              <span>${PROMOTION_OPTIONS.pin.amount.toLocaleString()}</span>
-            </button>
-            <button
-              onClick={() => handleSelectType(PROMOTION_OPTIONS['pin-highlight'].type)}
-              className="w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center text-[#FFD700] hover:text-[#FFE55C] group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] text-[#FFD700] transition-colors">
-                  <Pin className="w-3.5 h-3.5" />
-                </div>
-                <span className="uppercase">{PROMOTION_OPTIONS['pin-highlight'].message}</span>
-              </div>
-              <span>${PROMOTION_OPTIONS['pin-highlight'].amount.toLocaleString()}</span>
-            </button>
+                <span>${option.amount.toLocaleString()}</span>
+              </button>
+            ))}
           </div>
         </div>
       );

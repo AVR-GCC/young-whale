@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import type { TokenCategory, TokenWithHashtags } from '@/shared/types'
+import type { PromotionType, TokenCategory, TokenWithHashtags } from '@/shared/types'
 import { CustomTooltip } from './CustomTooltip'
 import TokenCard from './TokenCard'
 import { CategoryType } from '../lib/categories'
@@ -193,8 +193,8 @@ export default function CategoryContainer({
   openSubmitModal,
 }: CategoryContainerProps) {
   const [limit, setLimit] = useState(INITIAL_LIMIT)
-  const promotedList = tokens.filter(st => st.is_promoted)
-  const unpromotedList = tokens.filter(st => !st.is_promoted)
+  const promotedList = tokens.filter(st => st.is_promoted && st.promotion_type !== 'tip' as PromotionType)
+  const unpromotedList = tokens.filter(st => !st.is_promoted || st.promotion_type === 'tip' as PromotionType)
 
   const handleSurface = useCallback(() => {
     setLimit(INITIAL_LIMIT)

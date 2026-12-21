@@ -4,7 +4,7 @@ import { useState, useCallback, useMemo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 
-import type { TokenWithHashtags } from '@/shared/types'
+import type { PromotionType, TokenWithHashtags } from '@/shared/types'
 import { getTokenPath } from '@/lib/token-slug'
 import { CustomTooltip } from './CustomTooltip';
 import TokenTerminal from './TokenTerminal';
@@ -191,7 +191,7 @@ export default function TokenCard({
 
   const isPresale = token.category === 'Presale'
   const isPromoted = token.is_promoted
-  const isPinHighlight = token.promotion_type === 'pin-highlight'
+  const isPinHighlight = token.promotion_type ? token.promotion_type === 'pin-highlight' as PromotionType : false
   const [now] = useState(() => Date.now())
   const isExpired = useMemo(() => {
     const oneDayAgo = new Date(now - ONE_DAY)
@@ -249,8 +249,8 @@ export default function TokenCard({
     </div>
   );
 
-  const tokenLabelClass = `hidden md:inline font-outfit text-[13px] font-semibold tracking-wide ${isPinHighlight ? 'text-[#D2D840]' : 'text-[#E2E8F0]'} w-[66px] md:w-[86px] flex-shrink-0 text-left truncate`
-  const tokenDescClass = `hidden md:block flex-grow min-w-0 overflow-hidden text-[11px] ${isPinHighlight ? 'text-[#BBC531]' : 'text-[#CBD5E1]'} font-normal whitespace-nowrap text-left ml-1.5 md:ml-2 mr-1 md:mr-2`
+  const tokenLabelClass = `hidden md:inline font-outfit text-[13px] font-semibold tracking-wide ${isPinHighlight ? 'text-[#FFD700]' : 'text-[#E2E8F0]'} w-[66px] md:w-[86px] flex-shrink-0 text-left truncate`
+  const tokenDescClass = `hidden md:block flex-grow min-w-0 overflow-hidden text-[11px] ${isPinHighlight ? 'text-[#FFD700]' : 'text-[#CBD5E1]'} font-normal whitespace-nowrap text-left ml-1.5 md:ml-2 mr-1 md:mr-2`
 
   return (
     <div
