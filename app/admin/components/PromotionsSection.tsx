@@ -20,6 +20,7 @@ interface ConfirmedPromotion {
   created_at: string
   tokens: PromotionToken | PromotionToken[] | null
   website_url: string
+  index: number
 }
 
 function getToken(promotion: ConfirmedPromotion): PromotionToken | null {
