@@ -171,12 +171,55 @@ export async function POST(request: Request) {
 
     // Required fields
     const { name, symbol, chain, contract_address, category } = body
+    const rawPromotionId = body.promotion_id
+    const promotionId =
+      typeof rawPromotionId === 'string' && rawPromotionId.trim().length > 0
+        ? rawPromotionId.trim()
+        : null
+
+    if (rawPromotionId !== undefined && rawPromotionId !== null && rawPromotionId !== '' && !promotionId) {
+      return NextResponse.json({ error: 'Invalid promotion ID' }, { status: 400 })
+    }
 
     if (!name || !symbol || !chain || !category) {
       return NextResponse.json(
         { error: 'Missing required fields: name, symbol, chain, category' },
         { status: 400 }
       )
+    }
+
+    let promotionToAttach: { id: string; index: number } | null = null
+    if (promotionId) {
+      const { data: promotion, error: promotionError } = await supabaseService
+        .from('promotions')
+        .select('id, index')
+        .eq('id', promotionId)
+        .is('token_id', null)
+        .maybeSingle()
+
+      if (promotionError) {
+        console.error('Failed to find unlinked promotion:', promotionError.message)
+        return NextResponse.json({ error: promotionError.message }, { status: 500 })
+      }
+
+      if (!promotion) {
+        return NextResponse.json(
+          { error: 'Promotion not found or already attached' },
+          { status: 400 }
+        )
+      }
+
+      const promotionIndex = Number(promotion.index)
+      if (
+        typeof promotion.index !== 'number' ||
+        !Number.isSafeInteger(promotionIndex) ||
+        promotionIndex < 1
+      ) {
+        console.error('Promotion has an invalid derivation index')
+        return NextResponse.json({ error: 'Invalid promotion index' }, { status: 500 })
+      }
+
+      promotionToAttach = { id: promotion.id, index: promotionIndex }
     }
 
     const { data: existingTokens } = await supabaseService
@@ -203,6 +246,7 @@ export async function POST(request: Request) {
     const slug = generateUniqueSlug(symbol, slugSet)
 
     const tokenData = {
+      ...(promotionToAttach ? { index: promotionToAttach.index } : {}),
       name,
       display_name: name,
       slug,
@@ -237,6 +281,29 @@ export async function POST(request: Request) {
     }
 
     const tokenId = data.id
+
+    if (promotionToAttach) {
+      const { data: attachedPromotion, error: attachError } = await supabaseService
+        .from('promotions')
+        .update({ token_id: tokenId })
+        .eq('id', promotionToAttach.id)
+        .is('token_id', null)
+        .select('id')
+        .maybeSingle()
+
+      if (attachError) {
+        console.error('Failed to attach promotion:', attachError.message)
+        return NextResponse.json({ error: attachError.message }, { status: 500 })
+      }
+
+      if (!attachedPromotion) {
+        return NextResponse.json(
+          { error: 'Promotion not found or already attached' },
+          { status: 400 }
+        )
+      }
+    }
+
     const hashtagIds: string[] = body.hashtags ?? []
     const newHashtagNames: string[] = body.new_hashtags ?? []
 

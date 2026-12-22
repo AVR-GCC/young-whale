@@ -19,6 +19,17 @@ interface TokenWithHashtags extends Token {
   } | null
 }
 
+interface UnlinkedPromotion {
+  id: string
+  type: string
+  index: number | null
+  contact_email: string | null
+  payment_status: string
+  amount_paid: number | null
+  currency: string | null
+  created_at: string
+}
+
 interface TokenEditDrawerProps {
   tokenId?: string
   mode: 'edit' | 'review' | 'create'
@@ -71,6 +82,8 @@ export default function TokenEditDrawer({
   const [selectedHashtagIds, setSelectedHashtagIds] = useState<string[]>([])
   const [newHashtags, setNewHashtags] = useState<string[]>([])
   const [chains, setChains] = useState<{ id: string; name: string }[]>([])
+  const [unlinkedPromotions, setUnlinkedPromotions] = useState<UnlinkedPromotion[]>([])
+  const [selectedPromotionId, setSelectedPromotionId] = useState('')
 
   const fetchChains = useCallback(async () => {
     try {
@@ -102,6 +115,19 @@ export default function TokenEditDrawer({
     }
   }, [])
 
+  const fetchUnlinkedPromotions = useCallback(async () => {
+    if (!isCreate) return
+    try {
+      const res = await fetch('/api/admin/promotions?unlinked=true')
+      const data = await res.json()
+      if (res.ok) {
+        setUnlinkedPromotions(data.promotions ?? [])
+      }
+    } catch (err) {
+      console.error('Failed to fetch unlinked promotions:', err)
+    }
+  }, [isCreate])
+
   const fetchToken = useCallback(async () => {
     if (isCreate || !tokenId) return
     setLoading(true)
@@ -129,7 +155,8 @@ export default function TokenEditDrawer({
   useEffect(() => {
     fetchAllHashtags()
     fetchChains()
-  }, [fetchAllHashtags, fetchChains])
+    fetchUnlinkedPromotions()
+  }, [fetchAllHashtags, fetchChains, fetchUnlinkedPromotions])
 
   useEffect(() => {
     if (!isCreate) {
@@ -167,6 +194,7 @@ export default function TokenEditDrawer({
           display_name: editedToken.display_name,
           hashtags: selectedHashtagIds,
           new_hashtags: newHashtags,
+          promotion_id: selectedPromotionId || null,
         }
 
         const res = await fetch('/api/admin/tokens', {
@@ -356,6 +384,11 @@ export default function TokenEditDrawer({
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to re-queue token', 'error')
     }
+  }
+
+  const handlePromotionChange = (promotionId: string) => {
+    setSelectedPromotionId(promotionId)
+    setEditedToken((prev) => ({ ...prev, is_promoted: Boolean(promotionId) }))
   }
 
   const updateField = <K extends keyof Token>(field: K, value: Token[K]) => {
@@ -609,6 +642,27 @@ export default function TokenEditDrawer({
               </div>
 
               {/* Editable fields */}
+              {isCreate && (
+                <div>
+                  <label htmlFor="attach-promotion-select" className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                    Attach Promotion
+                  </label>
+                  <select
+                    id="attach-promotion-select"
+                    value={selectedPromotionId}
+                    onChange={(e) => handlePromotionChange(e.target.value)}
+                    className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded bg-white dark:bg-zinc-900 text-black dark:text-zinc-50 text-sm"
+                  >
+                    <option value="">No promotion</option>
+                    {unlinkedPromotions.map((promotion) => (
+                      <option key={promotion.id} value={promotion.id}>
+                        {promotion.type} #{promotion.index ?? '—'} — {promotion.contact_email || 'No email'} ({promotion.payment_status})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
                   Category

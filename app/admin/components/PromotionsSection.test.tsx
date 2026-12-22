@@ -14,7 +14,9 @@ const mockPromotions = [
     amount_paid: 2000,
     currency: 'USDT',
     created_at: '2024-01-02T00:00:00Z',
-    tokens: { name: 'Token One', symbol: 'ONE', website_url: 'https://one.example.com', index: 1 },
+    website_url: 'https://one.example.com',
+    index: 1,
+    tokens: { name: 'Token One', symbol: 'ONE' },
   },
   {
     id: 'promotion-2',
@@ -24,7 +26,9 @@ const mockPromotions = [
     amount_paid: 3000,
     currency: 'USDT',
     created_at: '2024-01-03T00:00:00Z',
-    tokens: { name: 'Token Two', symbol: 'TWO', website_url: 'https://two.example.com', index: 2 },
+    website_url: 'https://two.example.com',
+    index: 2,
+    tokens: { name: 'Token Two', symbol: 'TWO' },
   },
   {
     id: 'promotion-3',
@@ -34,7 +38,9 @@ const mockPromotions = [
     amount_paid: 5,
     currency: 'USDT',
     created_at: '2024-01-04T00:00:00Z',
-    tokens: { name: 'Token Three', symbol: 'THREE', website_url: 'https://three.example.com', index: 3 },
+    website_url: 'https://three.example.com',
+    index: 3,
+    tokens: { name: 'Token Three', symbol: 'THREE' },
   },
 ]
 

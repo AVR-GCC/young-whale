@@ -33,20 +33,36 @@ export async function GET(request: Request) {
       return Response.json({ error: 'Failed to check payment' }, { status: 500 });
     }
 
-    if (!token) {
-      return Response.json({ error: 'Token not found' }, { status: 404 });
-    }
+    let promotion: { type: unknown; amount_paid?: number | string | null } | null = null
 
-    const { data: promotion, error: promotionError } = await supabaseService
-      .from('promotions')
-      .select('type, amount_paid')
-      .eq('token_id', token.id)
-      .eq('payment_status', 'pending')
-      .maybeSingle();
+    if (token) {
+      const { data, error: promotionError } = await supabaseService
+        .from('promotions')
+        .select('type, amount_paid')
+        .eq('token_id', token.id)
+        .eq('payment_status', 'pending')
+        .maybeSingle();
 
-    if (promotionError) {
-      console.error('Failed to find pending promotion:', promotionError.message);
-      return Response.json({ error: 'Failed to check payment' }, { status: 500 });
+      if (promotionError) {
+        console.error('Failed to find pending promotion:', promotionError.message);
+        return Response.json({ error: 'Failed to check payment' }, { status: 500 });
+      }
+
+      promotion = data;
+    } else {
+      const { data, error: promotionError } = await supabaseService
+        .from('promotions')
+        .select('type, amount_paid')
+        .eq('index', index)
+        .eq('payment_status', 'pending')
+        .maybeSingle();
+
+      if (promotionError) {
+        console.error('Failed to find pending promotion:', promotionError.message);
+        return Response.json({ error: 'Failed to check payment' }, { status: 500 });
+      }
+
+      promotion = data;
     }
 
     if (!promotion) {

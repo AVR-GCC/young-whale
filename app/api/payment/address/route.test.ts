@@ -63,6 +63,7 @@ function mockDatabase(options: {
   activePinResult?: QueryResult
   updateResult?: QueryResult
   requestType?: string
+  noTokenLookup?: boolean
 } = {}) {
   const tokenQuery = createQueryBuilder(options.tokenResult ?? { data: { id: tokenId }, error: null })
   const pendingQuery = createQueryBuilder(options.existingResult ?? { data: null, error: null })
@@ -72,10 +73,12 @@ function mockDatabase(options: {
   const updateQuery = createQueryBuilder(options.updateResult ?? { data: { id: promotionId }, error: null })
   const promotionQueries: ReturnType<typeof createQueryBuilder>[] = []
 
-  if (options.requestType === 'pin-highlight') {
-    promotionQueries.push(activePinQuery)
+  if (!options.noTokenLookup) {
+    if (options.requestType === 'pin-highlight') {
+      promotionQueries.push(activePinQuery)
+    }
+    promotionQueries.push(pendingQuery)
   }
-  promotionQueries.push(pendingQuery)
   if (!options.existingResult?.data) {
     promotionQueries.push(insertQuery)
     if (options.insertResult?.error?.code === '23505') {
@@ -97,8 +100,9 @@ function createRequest({
   type = 'pin',
   email = 'operator@example.com',
   url = websiteUrl,
-}: { index?: string; type?: string; email?: string; url?: string } = {}) {
-  const params = new URLSearchParams({ index, type, email, url })
+}: { index?: string | null; type?: string; email?: string; url?: string } = {}) {
+  const params = new URLSearchParams({ type, email, url })
+  if (index !== null) params.set('index', index)
   return new Request(`http://localhost/api/payment/address?${params}`)
 }
 
@@ -128,12 +132,14 @@ describe('GET /api/payment/address', () => {
       address: derivedAddress,
       promotionId,
       amountRemaining: 2000,
+      index: 1,
     })
     expect(tokenQuery.eq).toHaveBeenCalledWith('index', 1)
     expect(pendingQuery.eq).toHaveBeenCalledWith('token_id', tokenId)
     expect(pendingQuery.eq).toHaveBeenCalledWith('payment_status', 'pending')
     expect(insertQuery.insert).toHaveBeenCalledWith({
       token_id: tokenId,
+      index: 1,
       type: 'pin',
       amount_paid: 0,
       currency: 'USDT',
@@ -143,6 +149,67 @@ describe('GET /api/payment/address', () => {
     })
     expect(fromExtendedKeyMock).toHaveBeenCalledWith('test-xpub')
     expect(deriveChildMock).toHaveBeenCalledWith(1)
+  })
+
+  it('creates a tokenless promotion and derives its address from the inserted index', async () => {
+    const derivedIndex = 42
+    const tokenlessPromotion = {
+      id: promotionId,
+      type: 'pin',
+      amount_paid: 0,
+      website_url: websiteUrl,
+      index: derivedIndex,
+    }
+    const { insertQuery } = mockDatabase({
+      insertResult: { data: tokenlessPromotion, error: null },
+      noTokenLookup: true,
+    })
+
+    const response = await GET(createRequest({ index: null }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({
+      address: derivedAddress,
+      promotionId,
+      amountRemaining: 2000,
+      index: derivedIndex,
+    })
+    expect(insertQuery.insert).toHaveBeenCalledWith({
+      token_id: null,
+      type: 'pin',
+      amount_paid: 0,
+      currency: 'USDT',
+      contact_email: 'operator@example.com',
+      website_url: websiteUrl,
+      payment_status: 'pending',
+    })
+    expect(deriveChildMock).toHaveBeenCalledWith(derivedIndex)
+  })
+
+  it('treats an undefined index string as a tokenless promotion', async () => {
+    const tokenlessPromotion = {
+      id: promotionId,
+      type: 'pin',
+      amount_paid: 0,
+      website_url: websiteUrl,
+      index: 9,
+    }
+    const { insertQuery } = mockDatabase({
+      insertResult: { data: tokenlessPromotion, error: null },
+      noTokenLookup: true,
+    })
+
+    const response = await GET(createRequest({ index: 'undefined' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(2000)
+    expect(insertQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
+      token_id: null,
+      amount_paid: 0,
+    }))
+    expect(deriveChildMock).toHaveBeenCalledWith(9)
   })
 
   it('creates a highlighted promotion for the pin-highlight type', async () => {
@@ -252,6 +319,7 @@ describe('GET /api/payment/address', () => {
       address: derivedAddress,
       promotionId,
       amountRemaining: 2500,
+      index: 1,
     })
     expect(insertQuery.insert).not.toHaveBeenCalled()
     expect(updateQuery.update).not.toHaveBeenCalled()

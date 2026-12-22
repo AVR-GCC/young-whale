@@ -19,6 +19,7 @@ interface ConfirmedPromotion {
   currency: string
   created_at: string
   tokens: PromotionToken | PromotionToken[] | null
+  website_url: string
 }
 
 function getToken(promotion: ConfirmedPromotion): PromotionToken | null {
@@ -83,7 +84,7 @@ export default function PromotionsSection() {
   const copyIndexes = async () => {
     const entries = promotions
       .map((promotion) => {
-        const index = getToken(promotion)?.index
+        const index = promotion?.index
         if (index === null || index === undefined) return null
         return {
           index,
@@ -181,6 +182,7 @@ export default function PromotionsSection() {
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {promotions.map((promotion) => {
+                      console.log('promotion', promotion);
                   const token = getToken(promotion)
                   const option = promotion.type in PROMOTION_OPTIONS
                     ? PROMOTION_OPTIONS[promotion.type as PromotionType]
@@ -189,20 +191,20 @@ export default function PromotionsSection() {
                   return (
                     <tr key={promotion.id}>
                       <td className="px-6 py-3 text-black dark:text-zinc-50">
-                        {token?.name || 'Unnamed'}
+                        {token?.name || 'Not entered'}
                       </td>
                       <td className="px-6 py-3 text-zinc-600 dark:text-zinc-400">
                         {token?.symbol || '-'}
                       </td>
                       <td className="px-6 py-3">
-                        {token?.website_url ? (
+                        {promotion?.website_url ? (
                           <a
-                            href={token.website_url}
+                            href={promotion.website_url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-blue-600 dark:text-blue-400 hover:underline"
                           >
-                            {token.website_url}
+                            {promotion.website_url}
                           </a>
                         ) : (
                           <span className="text-zinc-400 dark:text-zinc-500">-</span>

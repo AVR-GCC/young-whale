@@ -11,12 +11,16 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export async function GET(request: Request) {
   const searchParams = new URL(request.url).searchParams
   const indexParam = searchParams.get('index')
-  const index = Number(indexParam)
+  const hasIndex = indexParam !== null && indexParam !== 'undefined'
+  const index = hasIndex ? Number(indexParam) : undefined
   const type = searchParams.get('type')
   const email = searchParams.get('email')?.trim().toLowerCase()
   const websiteUrl = searchParams.get('url')?.trim()
 
-  if (!indexParam || !Number.isSafeInteger(index) || index < 0 || index >= 0x80000000) {
+  if (
+    hasIndex &&
+    (!indexParam || index === undefined || !Number.isSafeInteger(index) || index < 0 || index >= 0x80000000)
+  ) {
     return Response.json({ error: 'Invalid derivation index' }, { status: 400 })
   }
 
@@ -38,23 +42,28 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { data: token, error: tokenError } = await supabaseService
-      .from('tokens')
-      .select('id')
-      .eq('index', index)
-      .maybeSingle()
+    let token: { id: string; index: number } | null = null
+    if (index !== undefined) {
+      const { data: foundToken, error: tokenError } = await supabaseService
+        .from('tokens')
+        .select('id')
+        .eq('index', index)
+        .maybeSingle()
 
-    if (tokenError) {
-      console.error('Failed to find token for promotion:', tokenError.message)
-      return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
-    }
+      if (tokenError) {
+        console.error('Failed to find token for promotion:', tokenError.message)
+        return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+      }
 
-    if (!token) {
-      return Response.json({ error: 'Token not found' }, { status: 404 })
+      if (!foundToken) {
+        return Response.json({ error: 'Token not found' }, { status: 404 })
+      }
+
+      token = { id: foundToken.id, index }
     }
 
     let activePinPromotion: { id: string; amount_paid?: number | string | null; contact_email?: string | null } | null = null
-    if (type === 'pin-highlight') {
+    if (token && type === 'pin-highlight') {
       const { data, error: activePinPromotionError } = await supabaseService
         .from('promotions')
         .select('id, amount_paid, contact_email')
@@ -86,36 +95,69 @@ export async function GET(request: Request) {
       return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
     }
 
-    const { data: existingPromotion, error: existingPromotionError } = await supabaseService
-      .from('promotions')
-      .select('id, type, amount_paid, website_url')
-      .eq('token_id', token.id)
-      .eq('payment_status', 'pending')
-      .maybeSingle()
+    let promotion: {
+      id: string
+      type: string
+      amount_paid?: number | string | null
+      website_url?: string | null
+    } | null = null
 
-    if (existingPromotionError) {
-      console.error('Failed to find pending promotion:', existingPromotionError.message)
-      return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+    if (token) {
+      const { data: existingPromotion, error: existingPromotionError } = await supabaseService
+        .from('promotions')
+        .select('id, type, amount_paid, website_url')
+        .eq('token_id', token.id)
+        .eq('payment_status', 'pending')
+        .maybeSingle()
+
+      if (existingPromotionError) {
+        console.error('Failed to find pending promotion:', existingPromotionError.message)
+        return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+      }
+
+      promotion = existingPromotion
     }
 
-    let promotion = existingPromotion
+    let derivationIndex = index
 
     if (!promotion) {
+      const insertData: {
+        token_id: string | null
+        index?: number
+        type: PromotionType
+        amount_paid: number
+        currency: string
+        contact_email: string
+        website_url: string
+        payment_status: 'pending'
+      } = token
+        ? {
+            token_id: token.id,
+            index: token.index,
+            type,
+            amount_paid: activePinAmountPaid,
+            currency: 'USDT',
+            contact_email: contactEmail,
+            website_url: websiteUrl,
+            payment_status: 'pending',
+          }
+        : {
+            token_id: null,
+            type,
+            amount_paid: 0,
+            currency: 'USDT',
+            contact_email: contactEmail,
+            website_url: websiteUrl,
+            payment_status: 'pending',
+          }
+
       const { data: insertedPromotion, error: insertError } = await supabaseService
         .from('promotions')
-        .insert({
-          token_id: token.id,
-          type,
-          amount_paid: activePinAmountPaid,
-          currency: 'USDT',
-          contact_email: contactEmail,
-          website_url: websiteUrl,
-          payment_status: 'pending',
-        })
-        .select('id, type, amount_paid, website_url')
+        .insert(insertData)
+        .select('id, type, amount_paid, website_url, index')
         .single()
 
-      if (insertError?.code === '23505') {
+      if (insertError?.code === '23505' && token) {
         const { data: concurrentPromotion, error: concurrentPromotionError } = await supabaseService
           .from('promotions')
           .select('id, type, amount_paid, website_url')
@@ -133,6 +175,21 @@ export async function GET(request: Request) {
         if (insertError || !insertedPromotion) {
           console.error('Failed to insert promotion:', insertError?.message)
           return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+        }
+
+        if (derivationIndex === undefined) {
+          const insertedIndex = Number(insertedPromotion.index)
+          if (
+            typeof insertedPromotion.index !== 'number' ||
+            !Number.isSafeInteger(insertedIndex) ||
+            insertedIndex < 0 ||
+            insertedIndex >= 0x80000000
+          ) {
+            console.error('Inserted promotion has an invalid derivation index')
+            return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+          }
+
+          derivationIndex = insertedIndex
         }
 
         promotion = insertedPromotion
@@ -175,13 +232,20 @@ export async function GET(request: Request) {
       }
     }
 
-    const address = HDNodeWallet.fromExtendedKey(xpub).deriveChild(index).address
+    if (derivationIndex === undefined) {
+      console.error('Promotion is missing a derivation index')
+      return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+    }
 
-    return Response.json({
+    const address = HDNodeWallet.fromExtendedKey(xpub).deriveChild(derivationIndex).address
+    const resJson = {
       address,
       promotionId: promotion.id,
       amountRemaining,
-    })
+      index: derivationIndex,
+    }
+
+    return Response.json(resJson)
   } catch (error) {
     console.error('Failed to create payment address:', error)
     return Response.json({ error: 'Failed to create payment address' }, { status: 500 })

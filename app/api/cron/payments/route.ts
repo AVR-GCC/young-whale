@@ -15,7 +15,8 @@ type JoinedToken = {
 
 type PendingPromotion = {
   id: string
-  token_id: string
+  token_id: string | null
+  index: number | null
   type: string
   amount_paid: number | string | null
   website_url?: string | null
@@ -24,7 +25,7 @@ type PendingPromotion = {
 
 type ExpiredPromotion = {
   id: string
-  token_id: string
+  token_id: string | null
 }
 
 type AssetTransfersResponse = {
@@ -58,7 +59,8 @@ async function getLastTransactionHash(
 }
 
 export async function GET(request: Request) {
-  if (process.env.NODE_ENV !== 'development') {
+  const isDev = process.env.NODE_ENV === 'development';
+  if (!isDev) {
     if (!verifyCronRequest(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -73,7 +75,7 @@ export async function GET(request: Request) {
   try {
     const { data, error } = await supabaseService
       .from('promotions')
-      .select('id, token_id, type, amount_paid, website_url, tokens(index, website_url)')
+      .select('id, token_id, index, type, amount_paid, website_url, tokens(index, website_url)')
       .eq('payment_status', 'pending')
 
     if (error) {
@@ -102,7 +104,7 @@ export async function GET(request: Request) {
         }
 
         const token = Array.isArray(promotion.tokens) ? promotion.tokens[0] : promotion.tokens
-        const index = token?.index
+        const index = promotion.index ?? token?.index
         if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0 || index >= 0x80000000) {
           console.error(`Pending promotion ${promotion.id} has an invalid derivation index`)
           failed++
@@ -117,7 +119,8 @@ export async function GET(request: Request) {
         }
 
         const address = root.deriveChild(index).address
-        const balance: bigint = await usdt.balanceOf(address, { blockTag: 'safe' })
+        const blockTag = isDev ? 'latest' : 'finalized'
+        const balance: bigint = await usdt.balanceOf(address, { blockTag })
         const balanceAmount = Number(formatUnits(balance, USDT_DECIMALS))
         if (!Number.isFinite(balanceAmount) || balanceAmount < 0) {
           console.error(`Payment address for promotion ${promotion.id} has an invalid balance`)
@@ -157,33 +160,36 @@ export async function GET(request: Request) {
         }
 
         if (updatedPromotion) {
-          const { error: deactivatePromotionsError } = await supabaseService
-            .from('promotions')
-            .update({ is_active: false })
-            .eq('token_id', promotion.token_id)
-            .eq('is_active', true)
-            .neq('id', promotion.id)
+          if (promotion.token_id) {
+            const { error: deactivatePromotionsError } = await supabaseService
+              .from('promotions')
+              .update({ is_active: false })
+              .eq('token_id', promotion.token_id)
+              .eq('is_active', true)
+              .neq('id', promotion.id)
 
-          if (deactivatePromotionsError) {
-            console.error(`Failed to deactivate other promotions for token ${promotion.token_id}:`, deactivatePromotionsError.message)
-            failed++
-            continue
-          }
+            if (deactivatePromotionsError) {
+              console.error(`Failed to deactivate other promotions for token ${promotion.token_id}:`, deactivatePromotionsError.message)
+              failed++
+              continue
+            }
 
-          const tokenUpdate: { is_promoted: boolean; website_url?: string } = { is_promoted: true }
-          if (promotion.website_url && !token?.website_url) {
-            tokenUpdate.website_url = promotion.website_url
-          }
+            const tokenUpdate: { is_promoted: boolean; website_url?: string } = { is_promoted: true }
+            if (promotion.website_url && !token?.website_url) {
+              tokenUpdate.website_url = promotion.website_url
+            }
 
-          const { error: tokenUpdateError } = await supabaseService
-            .from('tokens')
-            .update(tokenUpdate)
-            .eq('id', promotion.token_id)
+            const { error: tokenUpdateError } = await supabaseService
+              .from('tokens')
+              .update(tokenUpdate)
+              .eq('id', promotion.token_id)
 
-          if (tokenUpdateError) {
-            console.error(`Failed to mark token ${promotion.token_id} as promoted:`, tokenUpdateError.message)
-            failed++
-            continue
+            console.log('tokenUpdateError', tokenUpdateError);
+            if (tokenUpdateError) {
+              console.error(`Failed to mark token ${promotion.token_id} as promoted:`, tokenUpdateError.message)
+              failed++
+              continue
+            }
           }
 
           confirmed++
@@ -223,29 +229,31 @@ export async function GET(request: Request) {
           continue
         }
 
-        const { data: activePromotion, error: activePromotionError } = await supabaseService
-          .from('promotions')
-          .select('id')
-          .eq('token_id', promotion.token_id)
-          .eq('is_active', true)
-          .maybeSingle()
+        if (promotion.token_id) {
+          const { data: activePromotion, error: activePromotionError } = await supabaseService
+            .from('promotions')
+            .select('id')
+            .eq('token_id', promotion.token_id)
+            .eq('is_active', true)
+            .maybeSingle()
 
-        if (activePromotionError) {
-          console.error(`Failed to check active promotions for token ${promotion.token_id}:`, activePromotionError.message)
-          failed++
-          continue
-        }
-
-        if (!activePromotion) {
-          const { error: tokenUpdateError } = await supabaseService
-            .from('tokens')
-            .update({ is_promoted: false })
-            .eq('id', promotion.token_id)
-
-          if (tokenUpdateError) {
-            console.error(`Failed to unpromote token ${promotion.token_id}:`, tokenUpdateError.message)
+          if (activePromotionError) {
+            console.error(`Failed to check active promotions for token ${promotion.token_id}:`, activePromotionError.message)
             failed++
             continue
+          }
+
+          if (!activePromotion) {
+            const { error: tokenUpdateError } = await supabaseService
+              .from('tokens')
+              .update({ is_promoted: false })
+              .eq('id', promotion.token_id)
+
+            if (tokenUpdateError) {
+              console.error(`Failed to unpromote token ${promotion.token_id}:`, tokenUpdateError.message)
+              failed++
+              continue
+            }
           }
         }
 

@@ -111,6 +111,22 @@ describe('GET /api/payment', () => {
     expect(balanceOfMock).toHaveBeenCalledWith(derivedAddress, { blockTag: 'latest' })
   })
 
+  it('finds a pending promotion by index when no token exists yet', async () => {
+    const { promotionQuery } = mockDatabase({
+      tokenResult: { data: null, error: null },
+      promotionResult: { data: { type: 'pin', amount_paid: 0 }, error: null },
+    })
+
+    const response = await GET(createRequest('7'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(1990)
+    expect(promotionQuery.eq).toHaveBeenCalledWith('index', 7)
+    expect(promotionQuery.eq).toHaveBeenCalledWith('payment_status', 'pending')
+    expect(deriveChildMock).toHaveBeenCalledWith(7)
+  })
+
   it('uses the selected promotion price from the database', async () => {
     mockDatabase({
       promotionResult: { data: { type: 'pin-highlight', amount_paid: 500 }, error: null },

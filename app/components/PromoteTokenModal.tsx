@@ -27,7 +27,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex, promotionType }: {
   const [addressError, setAddressError] = useState(false);
 
   useEffect(() => {
-    if (step !== 3 || tokenIndex == null || type == null) return;
+    if (step !== 3 || type == null) return;
 
     let active = true;
     let pollTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -46,26 +46,39 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex, promotionType }: {
         const data = await response.json() as {
           address?: string;
           amountRemaining?: unknown;
+          index?: unknown;
         };
-        if (!data.address || typeof data.amountRemaining !== 'number' || !Number.isFinite(data.amountRemaining) || data.amountRemaining < 0) {
+        if (
+          !data.address ||
+          typeof data.amountRemaining !== 'number' ||
+          !Number.isFinite(data.amountRemaining) ||
+          data.amountRemaining < 0 ||
+          typeof data.index !== 'number' ||
+          !Number.isSafeInteger(data.index) ||
+          data.index < 0 ||
+          data.index >= 0x80000000
+        ) {
           throw new Error('Address response did not include valid promotion details');
         }
         if (active) {
           setReceivingAddress(data.address);
           setAmountRemaining(data.amountRemaining);
+          setAddressError(false);
           if (data.amountRemaining === 0) setStep(4);
         }
+        return data.index;
       } catch (error) {
         if (active) {
           setAddressError(true);
           console.error('Failed to load payment address:', error);
         }
+        return null;
       }
     };
 
-    const pollPayment = async () => {
+    const pollPayment = async (paymentIndex: number) => {
       try {
-        const response = await fetch(`/api/payment?index=${tokenIndex}`);
+        const response = await fetch(`/api/payment?index=${paymentIndex}`);
         if (!response.ok) throw new Error(`Payment request failed with status ${response.status}`);
 
         const result = await response.json() as { amountRemaining?: unknown };
@@ -85,14 +98,14 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex, promotionType }: {
 
       if (active) {
         pollTimeout = setTimeout(() => {
-          void pollPayment();
+          void pollPayment(paymentIndex);
         }, PAYMENT_POLL_INTERVAL_MS);
       }
     };
 
     const initializePayment = async () => {
-      await loadAddress();
-      if (active) await pollPayment();
+      const paymentIndex = await loadAddress();
+      if (active && paymentIndex !== null) await pollPayment(paymentIndex);
     };
 
     void initializePayment();
@@ -113,7 +126,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex, promotionType }: {
   const handleSelectType = (selectedType: PromotionType) => {
     setReceivingAddress('');
     setAmountRemaining(null);
-    setAddressError(tokenIndex == null);
+    setAddressError(false);
     setCopied(false);
     setType(selectedType);
     setStep(3);

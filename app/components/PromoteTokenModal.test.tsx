@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react'
 import { PromoteTokenModal } from './PromoteTokenModal'
 
 const derivedAddress = '0x1234567890abcdef1234567890abcdef12345678'
@@ -19,6 +19,7 @@ function mockPaymentResponses(
         address: derivedAddress,
         promotionId: '00000000-0000-4000-8000-000000000002',
         amountRemaining: addressAmountRemaining,
+        index: 7,
       }))
     }
     if (url === '/api/payment?index=7') {
@@ -171,7 +172,22 @@ describe('PromoteTokenModal', () => {
     expect(screen.queryByText('AMOUNT REMAINING:')).toBeNull()
   })
 
-  it('does not request an address without a token index', async () => {
+  it('uses the index returned by the address route when no token index is available', async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/payment/address?index=undefined&type=pin&email=operator%40example.com&url=https%3A%2F%2Ftesttoken.example') {
+        return Promise.resolve(Response.json({
+          address: derivedAddress,
+          promotionId: '00000000-0000-4000-8000-000000000002',
+          amountRemaining: 2000,
+          index: 9,
+        }))
+      }
+      if (url === '/api/payment?index=9') {
+        return Promise.resolve(Response.json({ ...paymentResult, amountRemaining: 2000 }))
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+    })
     render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" />)
 
     fireEvent.change(screen.getByPlaceholderText('Your email [ operator@... ]'), {
@@ -180,8 +196,11 @@ describe('PromoteTokenModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '[ NEXT ]' }))
     fireEvent.click(screen.getByRole('button', { name: /\$2,000/ }))
 
-    expect(await screen.findByText('Unable to load address')).toBeDefined()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(await screen.findByText(derivedAddress)).toBeDefined()
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/payment?index=9')
+    })
+    expect(screen.queryByText('Unable to load address')).toBeNull()
   })
 
   it('polls the payment route at the final step', async () => {

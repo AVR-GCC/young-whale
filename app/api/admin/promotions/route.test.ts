@@ -18,6 +18,8 @@ function createMockQueryBuilder(
   const builder = {
     select: vi.fn(() => builder),
     eq: vi.fn(() => builder),
+    in: vi.fn(() => builder),
+    is: vi.fn(() => builder),
     order: vi.fn(() => builder),
     then: (onfulfilled?: (value: { data: unknown; error: unknown }) => unknown) =>
       Promise.resolve(finalResolution).then(onfulfilled),
@@ -103,6 +105,33 @@ describe('GET /api/admin/promotions', () => {
     expect(json.promotions).toHaveLength(0)
     expect(json.total).toBe(0)
     expect(json.totals).toEqual({ tip: 0, pin: 0, 'pin-highlight': 0 })
+  })
+
+  it('returns only promotions without a token when unlinked is requested', async () => {
+    const unlinkedPromotion = {
+      id: 'promotion-unlinked',
+      type: 'pin',
+      index: 5,
+      contact_email: 'pending@example.com',
+      payment_status: 'pending',
+      amount_paid: 0,
+      currency: 'USDT',
+      created_at: '2024-01-05T00:00:00Z',
+    }
+    const builder = createMockQueryBuilder({ data: [unlinkedPromotion], error: null })
+    vi.mocked(supabaseService.from).mockReturnValue(
+      builder as unknown as ReturnType<typeof supabaseService.from>
+    )
+
+    const response = await GET(new Request('http://localhost/api/admin/promotions?unlinked=true'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(builder.is).toHaveBeenCalledWith('token_id', null)
+    expect(builder.in).toHaveBeenCalledWith('payment_status', ['confirmed', 'collected'])
+    expect(builder.eq).toHaveBeenCalledWith('is_active', true)
+    expect(json.promotions).toEqual([unlinkedPromotion])
+    expect(json.total).toBe(1)
   })
 
   it('handles database errors', async () => {

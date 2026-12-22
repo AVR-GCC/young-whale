@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { GET, DELETE } from './route'
+import { GET, DELETE, POST } from './route'
 import { supabaseService } from '@/lib/supabase/service'
 
 vi.mock('@/lib/admin-auth', () => ({
@@ -241,5 +241,105 @@ describe('DELETE /api/admin/tokens', () => {
 
     expect(response.status).toBe(500)
     expect(json.error).toBe('Foreign key constraint')
+  })
+})
+
+describe('POST /api/admin/tokens', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('creates a token and attaches an unlinked promotion', async () => {
+    const createdToken = { ...mockToken, id: 'created-token-1' }
+    const tokensBuilder = {
+      select: vi.fn(() => tokensBuilder),
+      insert: vi.fn(() => tokensBuilder),
+      eq: vi.fn(() => tokensBuilder),
+      single: vi.fn().mockResolvedValue({ data: createdToken, error: null }),
+      then: (onfulfilled?: (value: { data: unknown; error: unknown }) => unknown) =>
+        Promise.resolve({ data: [], error: null }).then(onfulfilled),
+    }
+    const promotionsBuilder = {
+      select: vi.fn(() => promotionsBuilder),
+      update: vi.fn(() => promotionsBuilder),
+      eq: vi.fn(() => promotionsBuilder),
+      is: vi.fn(() => promotionsBuilder),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'promotion-1', index: 5 }, error: null }),
+      then: (onfulfilled?: (value: { data: unknown; error: unknown }) => unknown) =>
+        Promise.resolve({ data: null, error: null }).then(onfulfilled),
+    }
+
+    vi.mocked(supabaseService.from).mockImplementation((table: string) => {
+      return (table === 'tokens' ? tokensBuilder : promotionsBuilder) as unknown as ReturnType<
+        typeof supabaseService.from
+      >
+    })
+
+    const request = new Request('http://localhost/api/admin/tokens', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'Test Token',
+        symbol: 'TEST',
+        chain: 'ethereum',
+        category: 'Tech',
+        promotion_id: 'promotion-1',
+      }),
+    })
+
+    const response = await POST(request)
+    const json = await response.json()
+
+    expect(response.status).toBe(201)
+    expect(json.id).toBe('created-token-1')
+    expect(tokensBuilder.insert).toHaveBeenCalledWith(expect.objectContaining({ index: 5 }))
+    expect(promotionsBuilder.select).toHaveBeenCalledWith('id, index')
+    expect(promotionsBuilder.select).toHaveBeenCalled()
+    expect(promotionsBuilder.is).toHaveBeenCalledWith('token_id', null)
+    expect(promotionsBuilder.update).toHaveBeenCalledWith({ token_id: 'created-token-1' })
+    expect(promotionsBuilder.eq).toHaveBeenCalledWith('id', 'promotion-1')
+  })
+
+  it('rejects a promotion that is already attached', async () => {
+    const tokensBuilder = {
+      select: vi.fn(() => tokensBuilder),
+      insert: vi.fn(() => tokensBuilder),
+      eq: vi.fn(() => tokensBuilder),
+      single: vi.fn().mockResolvedValue({ data: null, error: null }),
+      then: (onfulfilled?: (value: { data: unknown; error: unknown }) => unknown) =>
+        Promise.resolve({ data: [], error: null }).then(onfulfilled),
+    }
+    const promotionsBuilder = {
+      select: vi.fn(() => promotionsBuilder),
+      update: vi.fn(() => promotionsBuilder),
+      eq: vi.fn(() => promotionsBuilder),
+      is: vi.fn(() => promotionsBuilder),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+      then: (onfulfilled?: (value: { data: unknown; error: unknown }) => unknown) =>
+        Promise.resolve({ data: null, error: null }).then(onfulfilled),
+    }
+
+    vi.mocked(supabaseService.from).mockImplementation((table: string) => {
+      return (table === 'tokens' ? tokensBuilder : promotionsBuilder) as unknown as ReturnType<
+        typeof supabaseService.from
+      >
+    })
+
+    const request = new Request('http://localhost/api/admin/tokens', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'Test Token',
+        symbol: 'TEST',
+        chain: 'ethereum',
+        category: 'Tech',
+        promotion_id: 'promotion-1',
+      }),
+    })
+
+    const response = await POST(request)
+    const json = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(json.error).toBe('Promotion not found or already attached')
+    expect(tokensBuilder.insert).not.toHaveBeenCalled()
   })
 })

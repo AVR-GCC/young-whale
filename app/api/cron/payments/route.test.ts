@@ -194,7 +194,7 @@ describe('GET /api/cron/payments', () => {
     expect(json).toEqual({ checked: 1, confirmed: 1, expired: 0, failed: 0 })
     expect(listQuery.eq).toHaveBeenCalledWith('payment_status', 'pending')
     expect(deriveChildMock).toHaveBeenCalledWith(7)
-    expect(balanceOfMock).toHaveBeenCalledWith(derivedAddress, { blockTag: 'safe' })
+    expect(balanceOfMock).toHaveBeenCalledWith(derivedAddress, { blockTag: 'finalized' })
     expect(providerSendMock).toHaveBeenCalledWith('alchemy_getAssetTransfers', {
       fromBlock: '0x0',
       toBlock: 'latest',
@@ -221,6 +221,40 @@ describe('GET /api/cron/payments', () => {
     expect(deactivationQueries[0].neq).toHaveBeenCalledWith('id', 'promotion-1')
     expect(tokenQueries[0].update).toHaveBeenCalledWith({ is_promoted: true })
     expect(tokenQueries[0].eq).toHaveBeenCalledWith('id', 'token-1')
+  })
+
+  it('confirms a pending promotion that does not have a token yet', async () => {
+    const { listQuery, updateQueries, deactivationQueries, tokenQueries } = mockDatabase({
+      promotions: {
+        data: [{
+          id: 'promotion-tokenless',
+          token_id: null,
+          index: 9,
+          type: 'pin',
+          amount_paid: 0,
+          tokens: null,
+        }],
+        error: null,
+      },
+      updates: [{ data: { id: 'promotion-tokenless' }, error: null }],
+    })
+
+    const response = await GET(createRequest('Bearer test-cron-secret'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({ checked: 1, confirmed: 1, expired: 0, failed: 0 })
+    expect(listQuery.select).toHaveBeenCalledWith('id, token_id, index, type, amount_paid, website_url, tokens(index, website_url)')
+    expect(deriveChildMock).toHaveBeenCalledWith(9)
+    expect(updateQueries[0].update).toHaveBeenCalledWith({
+      payment_status: 'confirmed',
+      is_active: true,
+      invoice_id: lastTransactionHash,
+      starts_at: expect.any(String),
+      expires_at: expect.any(String),
+    })
+    expect(deactivationQueries[0].update).not.toHaveBeenCalled()
+    expect(tokenQueries).toHaveLength(0)
   })
 
   it('adds the promotion website url to the token when it has none', async () => {

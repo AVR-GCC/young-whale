@@ -331,6 +331,68 @@ describe('TokenEditDrawer', () => {
     })
   })
 
+  it('attaches a selected unlinked promotion when creating a token', async () => {
+    mockFetch.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (url === '/api/admin/hashtags') {
+        return { ok: true, json: async () => mockHashtags }
+      }
+      if (url === '/api/admin/promotions?unlinked=true') {
+        return {
+          ok: true,
+          json: async () => ({
+            promotions: [
+              {
+                id: 'promotion-1',
+                type: 'pin',
+                index: 5,
+                contact_email: 'operator@example.com',
+                payment_status: 'pending',
+                amount_paid: 0,
+                currency: 'USDT',
+                created_at: '2024-01-01T00:00:00Z',
+              },
+            ],
+          }),
+        }
+      }
+      if (url === '/api/admin/tokens' && options?.method === 'POST') {
+        return { ok: true, json: async () => ({ id: 'new-token' }) }
+      }
+      throw new Error(`Unexpected fetch: ${url}`)
+    })
+
+    render(
+      <TokenEditDrawer
+        mode="create"
+        onClose={mockOnClose}
+        onCreate={vi.fn()}
+        showToast={mockShowToast}
+      />
+    )
+
+    const promotionSelect = await screen.findByLabelText('Attach Promotion') as HTMLSelectElement
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: /pin #5/ })).toBeDefined()
+    })
+
+    fireEvent.change(promotionSelect, { target: { value: 'promotion-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create Token' }))
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith('/api/admin/tokens', expect.objectContaining({
+        method: 'POST',
+      }))
+    })
+
+    const createCall = mockFetch.mock.calls.find(
+      ([url, options]) => url === '/api/admin/tokens' && options?.method === 'POST'
+    )
+    const body = JSON.parse(createCall?.[1]?.body as string)
+    expect(body.promotion_id).toBe('promotion-1')
+    expect(body.is_promoted).toBe(true)
+    expect(mockShowToast).toHaveBeenCalledWith('Token created successfully', 'success')
+  })
+
   it('handles API errors when loading token', async () => {
     mockFetch
       .mockResolvedValueOnce({
