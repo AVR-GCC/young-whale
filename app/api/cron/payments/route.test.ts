@@ -53,6 +53,7 @@ function createQueryBuilder(result: QueryResult) {
     select: vi.fn(),
     eq: vi.fn(),
     neq: vi.fn(),
+    lte: vi.fn(),
     update: vi.fn(),
     maybeSingle: vi.fn(),
     then: vi.fn(),
@@ -60,6 +61,7 @@ function createQueryBuilder(result: QueryResult) {
   builder.select.mockReturnValue(builder)
   builder.eq.mockReturnValue(builder)
   builder.neq.mockReturnValue(builder)
+  builder.lte.mockReturnValue(builder)
   builder.update.mockReturnValue(builder)
   builder.maybeSingle.mockResolvedValue(result)
   builder.then.mockImplementation((resolve, reject) => Promise.resolve(result).then(resolve, reject))
@@ -81,13 +83,24 @@ function mockDatabase(options: {
   updates?: QueryResult[]
   deactivationUpdates?: QueryResult[]
   tokenUpdates?: QueryResult[]
+  expiredPromotions?: QueryResult
+  expiredUpdates?: QueryResult[]
+  activePromotionChecks?: QueryResult[]
 } = {}) {
   const listQuery = createQueryBuilder(options.promotions ?? { data: [], error: null })
   const updateQueries = (options.updates ?? []).map((result) => createQueryBuilder(result))
   const deactivationQueries = (options.deactivationUpdates ?? (options.updates ?? []).map(() => ({ data: null, error: null })))
     .map((result) => createQueryBuilder(result))
   const tokenQueries = (options.tokenUpdates ?? []).map((result) => createQueryBuilder(result))
+  const expiredListQuery = createQueryBuilder(options.expiredPromotions ?? { data: [], error: null })
+  const expiredUpdateQueries = (options.expiredUpdates ?? []).map((result) => createQueryBuilder(result))
+  const activePromotionCheckQueries = (options.activePromotionChecks ?? (options.expiredUpdates ?? []).map(() => ({ data: null, error: null })))
+    .map((result) => createQueryBuilder(result))
+  let pendingCallsLeft = Math.min(updateQueries.length, deactivationQueries.length) * 2
   let promotionCalls = 0
+  let expiredStarted = false
+  let expiredPairIndex = 0
+  let expiredPhase: 'update' | 'check' = 'update'
   let tokenIndex = 0
 
   vi.mocked(supabaseService.from).mockImplementation((table: string) => {
@@ -96,14 +109,33 @@ function mockDatabase(options: {
     }
     const call = promotionCalls++
     if (call === 0) return asQueryBuilder(listQuery)
-    const promotionCall = call - 1
-    if (promotionCall % 2 === 0) {
-      return asQueryBuilder(updateQueries[promotionCall / 2])
+    if (pendingCallsLeft > 0) {
+      const pairIndex = Math.floor((call - 1) / 2)
+      const isUpdate = (call - 1) % 2 === 0
+      pendingCallsLeft--
+      return asQueryBuilder(isUpdate ? updateQueries[pairIndex] : deactivationQueries[pairIndex])
     }
-    return asQueryBuilder(deactivationQueries[Math.floor(promotionCall / 2)])
+    if (!expiredStarted) {
+      expiredStarted = true
+      return asQueryBuilder(expiredListQuery)
+    }
+    if (expiredPhase === 'update') {
+      expiredPhase = 'check'
+      return asQueryBuilder(expiredUpdateQueries[expiredPairIndex])
+    }
+    expiredPhase = 'update'
+    return asQueryBuilder(activePromotionCheckQueries[expiredPairIndex++])
   })
 
-  return { listQuery, updateQueries, deactivationQueries, tokenQueries }
+  return {
+    listQuery,
+    updateQueries,
+    deactivationQueries,
+    tokenQueries,
+    expiredListQuery,
+    expiredUpdateQueries,
+    activePromotionCheckQueries,
+  }
 }
 
 describe('GET /api/cron/payments', () => {
@@ -159,7 +191,7 @@ describe('GET /api/cron/payments', () => {
     const json = await response.json()
 
     expect(response.status).toBe(200)
-    expect(json).toEqual({ checked: 1, confirmed: 1, failed: 0 })
+    expect(json).toEqual({ checked: 1, confirmed: 1, expired: 0, failed: 0 })
     expect(listQuery.eq).toHaveBeenCalledWith('payment_status', 'pending')
     expect(deriveChildMock).toHaveBeenCalledWith(7)
     expect(balanceOfMock).toHaveBeenCalledWith(derivedAddress, { blockTag: 'safe' })
@@ -259,7 +291,7 @@ describe('GET /api/cron/payments', () => {
     const json = await response.json()
 
     expect(response.status).toBe(200)
-    expect(json).toEqual({ checked: 1, confirmed: 0, failed: 0 })
+    expect(json).toEqual({ checked: 1, confirmed: 0, expired: 0, failed: 0 })
     expect(providerSendMock).not.toHaveBeenCalled()
   })
 
@@ -284,7 +316,7 @@ describe('GET /api/cron/payments', () => {
     const json = await response.json()
 
     expect(response.status).toBe(200)
-    expect(json).toEqual({ checked: 1, confirmed: 1, failed: 0 })
+    expect(json).toEqual({ checked: 1, confirmed: 1, expired: 0, failed: 0 })
     expect(updateQueries[0].update).toHaveBeenCalledWith({
       payment_status: 'confirmed',
       is_active: true,
@@ -350,7 +382,7 @@ describe('GET /api/cron/payments', () => {
     const json = await response.json()
 
     expect(response.status).toBe(200)
-    expect(json).toEqual({ checked: 1, confirmed: 1, failed: 0 })
+    expect(json).toEqual({ checked: 1, confirmed: 1, expired: 0, failed: 0 })
     expect(updateQueries[0].update).toHaveBeenCalledWith({
       payment_status: 'confirmed',
       is_active: true,
@@ -414,7 +446,7 @@ describe('GET /api/cron/payments', () => {
     const json = await response.json()
 
     expect(response.status).toBe(200)
-    expect(json).toEqual({ checked: 1, confirmed: 0, failed: 1 })
+    expect(json).toEqual({ checked: 1, confirmed: 0, expired: 0, failed: 1 })
     expect(balanceOfMock).not.toHaveBeenCalled()
   })
 
@@ -426,5 +458,69 @@ describe('GET /api/cron/payments', () => {
 
     expect(response.status).toBe(500)
     expect(json.error).toBe('DB error')
+  })
+
+  it('deactivates expired active promotions and unpromotes the token', async () => {
+    const {
+      expiredListQuery,
+      expiredUpdateQueries,
+      tokenQueries,
+    } = mockDatabase({
+      expiredPromotions: {
+        data: [{ id: 'promotion-old', token_id: 'token-1' }],
+        error: null,
+      },
+      expiredUpdates: [{ data: null, error: null }],
+      activePromotionChecks: [{ data: null, error: null }],
+      tokenUpdates: [{ data: null, error: null }],
+    })
+
+    const response = await GET(createRequest('Bearer test-cron-secret'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({ checked: 0, confirmed: 0, expired: 1, failed: 0 })
+    expect(expiredListQuery.eq).toHaveBeenCalledWith('is_active', true)
+    expect(expiredListQuery.lte).toHaveBeenCalledWith('expires_at', expect.any(String))
+    expect(expiredUpdateQueries[0].update).toHaveBeenCalledWith({ is_active: false })
+    expect(expiredUpdateQueries[0].eq).toHaveBeenCalledWith('id', 'promotion-old')
+    expect(expiredUpdateQueries[0].eq).toHaveBeenCalledWith('is_active', true)
+    expect(tokenQueries[0].update).toHaveBeenCalledWith({ is_promoted: false })
+    expect(tokenQueries[0].eq).toHaveBeenCalledWith('id', 'token-1')
+  })
+
+  it('keeps the token promoted when another active promotion remains', async () => {
+    const { tokenQueries } = mockDatabase({
+      expiredPromotions: {
+        data: [{ id: 'promotion-old', token_id: 'token-1' }],
+        error: null,
+      },
+      expiredUpdates: [{ data: null, error: null }],
+      activePromotionChecks: [{ data: { id: 'promotion-other' }, error: null }],
+    })
+
+    const response = await GET(createRequest('Bearer test-cron-secret'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({ checked: 0, confirmed: 0, expired: 1, failed: 0 })
+    expect(tokenQueries).toHaveLength(0)
+  })
+
+  it('increments failed and keeps the token promoted when expiring a promotion fails', async () => {
+    const { tokenQueries } = mockDatabase({
+      expiredPromotions: {
+        data: [{ id: 'promotion-old', token_id: 'token-1' }],
+        error: null,
+      },
+      expiredUpdates: [{ data: null, error: { message: 'Update failed' } }],
+    })
+
+    const response = await GET(createRequest('Bearer test-cron-secret'))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json).toEqual({ checked: 0, confirmed: 0, expired: 0, failed: 1 })
+    expect(tokenQueries).toHaveLength(0)
   })
 })

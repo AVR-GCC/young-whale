@@ -22,6 +22,11 @@ type PendingPromotion = {
   tokens: JoinedToken | JoinedToken[] | null
 }
 
+type ExpiredPromotion = {
+  id: string
+  token_id: string
+}
+
 type AssetTransfersResponse = {
   transfers?: Array<{ hash?: string | null }>
 }
@@ -189,9 +194,72 @@ export async function GET(request: Request) {
       }
     }
 
+    let expired = 0
+    const nowIso = new Date().toISOString()
+    const { data: expiredData, error: expiredError } = await supabaseService
+      .from('promotions')
+      .select('id, token_id')
+      .eq('is_active', true)
+      .lte('expires_at', nowIso)
+
+    if (expiredError) {
+      console.error('Failed to fetch expired promotions:', expiredError.message)
+      return NextResponse.json({ error: expiredError.message }, { status: 500 })
+    }
+
+    const expiredPromotions = (expiredData ?? []) as ExpiredPromotion[]
+
+    for (const promotion of expiredPromotions) {
+      try {
+        const { error: expireError } = await supabaseService
+          .from('promotions')
+          .update({ is_active: false })
+          .eq('id', promotion.id)
+          .eq('is_active', true)
+
+        if (expireError) {
+          console.error(`Failed to deactivate expired promotion ${promotion.id}:`, expireError.message)
+          failed++
+          continue
+        }
+
+        const { data: activePromotion, error: activePromotionError } = await supabaseService
+          .from('promotions')
+          .select('id')
+          .eq('token_id', promotion.token_id)
+          .eq('is_active', true)
+          .maybeSingle()
+
+        if (activePromotionError) {
+          console.error(`Failed to check active promotions for token ${promotion.token_id}:`, activePromotionError.message)
+          failed++
+          continue
+        }
+
+        if (!activePromotion) {
+          const { error: tokenUpdateError } = await supabaseService
+            .from('tokens')
+            .update({ is_promoted: false })
+            .eq('id', promotion.token_id)
+
+          if (tokenUpdateError) {
+            console.error(`Failed to unpromote token ${promotion.token_id}:`, tokenUpdateError.message)
+            failed++
+            continue
+          }
+        }
+
+        expired++
+      } catch (expirePromotionError) {
+        console.error(`Failed to process expired promotion ${promotion.id}:`, expirePromotionError)
+        failed++
+      }
+    }
+
     return NextResponse.json({
       checked: promotions.length,
       confirmed,
+      expired,
       failed,
     })
   } catch (error) {
