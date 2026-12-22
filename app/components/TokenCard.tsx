@@ -161,7 +161,7 @@ export default function TokenCard({
   chainIcons: Record<string, string>,
   chainExplorers: Record<string, string>,
   isNew?: boolean,
-  openSubmitModal?: (website: string | null, tokenIndex: number) => void
+  openSubmitModal?: (token?: TokenWithHashtags | null) => void
 }) {
   const [isHovered, setIsHovered] = useState(false)
 

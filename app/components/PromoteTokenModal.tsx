@@ -12,10 +12,12 @@ interface PromoteTokenModalProps {
   onClose: () => void;
   projectUrl?: string | null;
   tokenIndex?: number | null;
+  promotionType?: string | null;
 }
 
-export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: string | null; tokenIndex?: number | null }) => {
-  const [step, setStep] = useState(1);
+export const PromoteTokenContent = ({ projectUrl, tokenIndex, promotionType }: { projectUrl?: string | null; tokenIndex?: number | null; promotionType?: string | null }) => {
+  const isPinUpgrade = promotionType === 'pin';
+  const [step, setStep] = useState(isPinUpgrade ? 2 : 1);
   const [url, setUrl] = useState('');
   const [email, setEmail] = useState('');
   const [type, setType] = useState<PromotionType | null>(null);
@@ -131,7 +133,16 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
     }
   };
 
-  const promotion = type ? PROMOTION_OPTIONS[type] : null;
+  const upgradePrice = PROMOTION_OPTIONS['pin-highlight'].amount - PROMOTION_OPTIONS.pin.amount;
+  const promotion = type
+    ? isPinUpgrade
+      ? {
+          ...PROMOTION_OPTIONS['pin-highlight'],
+          message: 'Upgrade to Homepage Featured + Highlighted',
+          amount: upgradePrice,
+        }
+      : PROMOTION_OPTIONS[type]
+    : null;
   const displayedAmount = amountRemaining ?? promotion?.amount;
   const amountAlreadyPaid = promotion && amountRemaining !== null && amountRemaining < promotion.amount
     ? promotion.amount - amountRemaining
@@ -170,31 +181,48 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
     case 2:
       return (
         <div className="space-y-6 relative">
-          <button
-            onClick={goBack}
-            className="absolute -top-[1.25rem] left-0 text-[#00AACC] hover:text-cyan-300 transition-colors"
-          >
-            <ArrowLeft className="w-8 h-8" strokeWidth={1.5} />
-          </button>
+          {!isPinUpgrade && (
+            <button
+              onClick={goBack}
+              className="absolute -top-[1.25rem] left-0 text-[#00AACC] hover:text-cyan-300 transition-colors"
+            >
+              <ArrowLeft className="w-8 h-8" strokeWidth={1.5} />
+            </button>
+          )}
           <h2 className="text-xl text-white font-oxanium font-extrabold tracking-[2px] uppercase mb-8 text-center text-shadow-sm pt-2">
             [ SELECT PROMOTION ]
           </h2>
           <div className="space-y-4">
-            {(Object.values(PROMOTION_OPTIONS) as (typeof PROMOTION_OPTIONS)[PromotionType][]).map((option) => (
+            {isPinUpgrade ? (
               <button
-                key={option.type}
-                onClick={() => handleSelectType(option.type)}
-                className={`w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center group ${option.textClassName}`}
+                onClick={() => handleSelectType('pin-highlight')}
+                className={`w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center group ${PROMOTION_OPTIONS['pin-highlight'].textClassName}`}
               >
                 <div className="flex items-center gap-3">
-                  <div className={`w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] transition-colors ${option.iconClassName}`}>
-                    {option.type.includes('pin') ? <Pin className="w-3.5 h-3.5" /> : <Heart className="w-3.5 h-3.5" />}
+                  <div className={`w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] transition-colors ${PROMOTION_OPTIONS['pin-highlight'].iconClassName}`}>
+                    <Pin className="w-3.5 h-3.5" />
                   </div>
-                  <span className="uppercase">{option.message}</span>
+                  <span className="uppercase">Upgrade to Homepage Featured + Highlighted</span>
                 </div>
-                <span>${option.amount.toLocaleString()}</span>
+                <span>${upgradePrice.toLocaleString()}</span>
               </button>
-            ))}
+            ) : (
+              (Object.values(PROMOTION_OPTIONS) as (typeof PROMOTION_OPTIONS)[PromotionType][]).map((option) => (
+                <button
+                  key={option.type}
+                  onClick={() => handleSelectType(option.type)}
+                  className={`w-full text-left p-4 border border-white hover:border-cyan-400/50 hover:bg-cyan-900/20 transition-all font-mono flex justify-between items-center group ${option.textClassName}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-6 h-6 flex items-center justify-center rounded-full bg-[#1E293B] transition-colors ${option.iconClassName}`}>
+                      {option.type.includes('pin') ? <Pin className="w-3.5 h-3.5" /> : <Heart className="w-3.5 h-3.5" />}
+                    </div>
+                    <span className="uppercase">{option.message}</span>
+                  </div>
+                  <span>${option.amount.toLocaleString()}</span>
+                </button>
+              ))
+            )}
           </div>
         </div>
       );
@@ -275,7 +303,7 @@ export const PromoteTokenContent = ({ projectUrl, tokenIndex }: { projectUrl?: s
   }
 };
 
-export const PromoteTokenModal: React.FC<PromoteTokenModalProps> = ({ isOpen, onClose, projectUrl, tokenIndex }) => {
+export const PromoteTokenModal: React.FC<PromoteTokenModalProps> = ({ isOpen, onClose, projectUrl, tokenIndex, promotionType }) => {
   if (!isOpen) return null;
 
   return (
@@ -295,7 +323,7 @@ export const PromoteTokenModal: React.FC<PromoteTokenModalProps> = ({ isOpen, on
         >
           <X className="w-5 h-5" />
         </button>
-        <PromoteTokenContent projectUrl={projectUrl} tokenIndex={tokenIndex} />
+        <PromoteTokenContent projectUrl={projectUrl} tokenIndex={tokenIndex} promotionType={promotionType} />
       </div>
     </div>
   );

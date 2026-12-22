@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     return Response.json({ error: 'Invalid promotion type' }, { status: 400 })
   }
 
-  if (!email || !EMAIL_PATTERN.test(email)) {
+  if ((email && !EMAIL_PATTERN.test(email)) || (!email && type !== 'pin-highlight')) {
     return Response.json({ error: 'Invalid email address' }, { status: 400 })
   }
 
@@ -53,6 +53,39 @@ export async function GET(request: Request) {
       return Response.json({ error: 'Token not found' }, { status: 404 })
     }
 
+    let activePinPromotion: { id: string; amount_paid?: number | string | null; contact_email?: string | null } | null = null
+    if (type === 'pin-highlight') {
+      const { data, error: activePinPromotionError } = await supabaseService
+        .from('promotions')
+        .select('id, amount_paid, contact_email')
+        .eq('token_id', token.id)
+        .eq('type', 'pin')
+        .in('payment_status', ['confirmed', 'collected'])
+        .eq('is_active', true)
+        .maybeSingle()
+
+      if (activePinPromotionError) {
+        console.error('Failed to find active pin promotion:', activePinPromotionError.message)
+        return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+      }
+
+      activePinPromotion = data
+    }
+
+    const activePinEmail = typeof activePinPromotion?.contact_email === 'string'
+      ? activePinPromotion.contact_email.trim().toLowerCase()
+      : ''
+    const contactEmail = email || activePinEmail
+    if (!contactEmail || !EMAIL_PATTERN.test(contactEmail)) {
+      return Response.json({ error: 'Invalid email address' }, { status: 400 })
+    }
+
+    const activePinAmountPaid = Number(activePinPromotion?.amount_paid ?? 0)
+    if (!Number.isFinite(activePinAmountPaid) || activePinAmountPaid < 0) {
+      console.error('Active pin promotion has an invalid paid amount')
+      return Response.json({ error: 'Failed to create promotion' }, { status: 500 })
+    }
+
     const { data: existingPromotion, error: existingPromotionError } = await supabaseService
       .from('promotions')
       .select('id, type, amount_paid, website_url')
@@ -73,9 +106,9 @@ export async function GET(request: Request) {
         .insert({
           token_id: token.id,
           type,
-          amount_paid: 0,
+          amount_paid: activePinAmountPaid,
           currency: 'USDT',
-          contact_email: email,
+          contact_email: contactEmail,
           website_url: websiteUrl,
           payment_status: 'pending',
         })

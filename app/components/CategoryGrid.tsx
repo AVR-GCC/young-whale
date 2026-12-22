@@ -27,7 +27,7 @@ interface CategoryGridProps {
   nextCursors?: Partial<Record<TokenCategory, string | null>>
   loadingMore?: ReadonlySet<TokenCategory>
   onLoadMore?: (category: TokenCategory) => Promise<boolean>
-  openSubmitModal?: (website: string | null, tokenIndex: number) => void
+  openSubmitModal?: (token?: TokenWithHashtags | null) => void
 }
 
 const bottomClass = 'bottom-[73px]';

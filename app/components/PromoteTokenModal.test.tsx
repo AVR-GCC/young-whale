@@ -9,11 +9,12 @@ const fetchMock = vi.fn()
 function mockPaymentResponses(
   addressAmountRemaining: number,
   polledAmountRemaining = addressAmountRemaining,
-  promotionType = 'pin'
+  promotionType = 'pin',
+  email = 'operator@example.com'
 ) {
   fetchMock.mockImplementation((input: RequestInfo | URL) => {
     const url = String(input)
-    if (url === `/api/payment/address?index=7&type=${promotionType}&email=operator%40example.com&url=https%3A%2F%2Ftesttoken.example`) {
+    if (url === `/api/payment/address?index=7&type=${promotionType}&email=${encodeURIComponent(email)}&url=https%3A%2F%2Ftesttoken.example`) {
       return Promise.resolve(Response.json({
         address: derivedAddress,
         promotionId: '00000000-0000-4000-8000-000000000002',
@@ -72,6 +73,24 @@ describe('PromoteTokenModal', () => {
     expect(await screen.findByText(derivedAddress)).toBeDefined()
     expect(screen.queryByText('AMOUNT ALREADY PAID:')).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=pin&email=operator%40example.com&url=https%3A%2F%2Ftesttoken.example')
+  })
+
+  it('offers a single upgrade option for an active pin promotion', async () => {
+    mockPaymentResponses(1000, 1000, 'pin-highlight', '')
+    render(<PromoteTokenModal isOpen={true} onClose={vi.fn()} projectUrl="https://testtoken.example" tokenIndex={7} promotionType="pin" />)
+
+    const upgradeButton = screen.getByRole('button', { name: /Upgrade to Homepage Featured \+ Highlighted/ })
+    expect(upgradeButton.textContent).toContain('$1,000')
+    expect(screen.queryByPlaceholderText('Your email [ operator@... ]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Show appreciation/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /\$2,000/ })).toBeNull()
+
+    fireEvent.click(upgradeButton)
+
+    expect(await screen.findByText(derivedAddress)).toBeDefined()
+    expect(screen.getByText('Upgrade to Homepage Featured + Highlighted')).toBeDefined()
+    expect(screen.getByText('$1,000')).toBeDefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/payment/address?index=7&type=pin-highlight&email=&url=https%3A%2F%2Ftesttoken.example')
   })
 
   it('supports selecting the tip promotion', async () => {

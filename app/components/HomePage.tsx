@@ -51,9 +51,7 @@ export default function HomePage({
   const [sortBy, setSortBy] = useState<'default' | 'score' | 'hashtag'>('default')
   // const [activeFilter, setActiveFilter] = useState<string | null>(null)
   const [isContactModalOpen, setIsContactModalOpen] = useState(false)
-  const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false)
-  const [promoteTokenWebsite, setPromoteTokenWebsite] = useState<string | null>(null)
-  const [promoteTokenIndex, setPromoteTokenIndex] = useState<number | null>(null)
+  const [promoteToken, setPromoteToken] = useState<TokenWithHashtags | null | undefined>(undefined)
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null)
   const [isMobileOverlayOpen, setIsMobileOverlayOpen] = useState(false)
   const [isFooterOpen, setIsFooterOpen] = useState(false)
@@ -68,10 +66,8 @@ export default function HomePage({
     selectCategory(categories[0].id);
   }
 
-  const openSubmitModal = (website?: string | null, tokenIndex?: number | null) => {
-    setPromoteTokenWebsite(website ?? null)
-    setPromoteTokenIndex(tokenIndex ?? null)
-    setIsPromoteModalOpen(true)
+  const openSubmitModal = (token?: TokenWithHashtags | null) => {
+    setPromoteToken(token ?? null)
   }
 
   useEffect(() => {
@@ -131,10 +127,11 @@ export default function HomePage({
       />
 
       <PromoteTokenModal
-        isOpen={isPromoteModalOpen}
-        onClose={() => setIsPromoteModalOpen(false)}
-        projectUrl={promoteTokenWebsite}
-        tokenIndex={promoteTokenIndex}
+        isOpen={promoteToken !== undefined}
+        onClose={() => setPromoteToken(undefined)}
+        projectUrl={promoteToken?.website_url}
+        tokenIndex={promoteToken?.index}
+        promotionType={promoteToken?.promotion_type}
       />
 
       <Header

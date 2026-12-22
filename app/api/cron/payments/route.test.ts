@@ -52,12 +52,14 @@ function createQueryBuilder(result: QueryResult) {
   const builder = {
     select: vi.fn(),
     eq: vi.fn(),
+    neq: vi.fn(),
     update: vi.fn(),
     maybeSingle: vi.fn(),
     then: vi.fn(),
   }
   builder.select.mockReturnValue(builder)
   builder.eq.mockReturnValue(builder)
+  builder.neq.mockReturnValue(builder)
   builder.update.mockReturnValue(builder)
   builder.maybeSingle.mockResolvedValue(result)
   builder.then.mockImplementation((resolve, reject) => Promise.resolve(result).then(resolve, reject))
@@ -77,22 +79,31 @@ function createRequest(authHeader?: string) {
 function mockDatabase(options: {
   promotions?: QueryResult
   updates?: QueryResult[]
+  deactivationUpdates?: QueryResult[]
   tokenUpdates?: QueryResult[]
 } = {}) {
   const listQuery = createQueryBuilder(options.promotions ?? { data: [], error: null })
   const updateQueries = (options.updates ?? []).map((result) => createQueryBuilder(result))
+  const deactivationQueries = (options.deactivationUpdates ?? (options.updates ?? []).map(() => ({ data: null, error: null })))
+    .map((result) => createQueryBuilder(result))
   const tokenQueries = (options.tokenUpdates ?? []).map((result) => createQueryBuilder(result))
-  let promotionIndex = 0
+  let promotionCalls = 0
   let tokenIndex = 0
 
   vi.mocked(supabaseService.from).mockImplementation((table: string) => {
     if (table === 'tokens') {
       return asQueryBuilder(tokenQueries[tokenIndex++])
     }
-    return asQueryBuilder(promotionIndex++ === 0 ? listQuery : updateQueries[promotionIndex - 2])
+    const call = promotionCalls++
+    if (call === 0) return asQueryBuilder(listQuery)
+    const promotionCall = call - 1
+    if (promotionCall % 2 === 0) {
+      return asQueryBuilder(updateQueries[promotionCall / 2])
+    }
+    return asQueryBuilder(deactivationQueries[Math.floor(promotionCall / 2)])
   })
 
-  return { listQuery, updateQueries, tokenQueries }
+  return { listQuery, updateQueries, deactivationQueries, tokenQueries }
 }
 
 describe('GET /api/cron/payments', () => {
@@ -129,7 +140,7 @@ describe('GET /api/cron/payments', () => {
   })
 
   it('confirms a pending promotion when the safe balance is sufficient', async () => {
-    const { listQuery, updateQueries, tokenQueries } = mockDatabase({
+    const { listQuery, updateQueries, deactivationQueries, tokenQueries } = mockDatabase({
       promotions: {
         data: [{
           id: 'promotion-1',
@@ -172,6 +183,10 @@ describe('GET /api/cron/payments', () => {
     })
     expect(updateQueries[0].eq).toHaveBeenCalledWith('id', 'promotion-1')
     expect(updateQueries[0].eq).toHaveBeenCalledWith('payment_status', 'pending')
+    expect(deactivationQueries[0].update).toHaveBeenCalledWith({ is_active: false })
+    expect(deactivationQueries[0].eq).toHaveBeenCalledWith('token_id', 'token-1')
+    expect(deactivationQueries[0].eq).toHaveBeenCalledWith('is_active', true)
+    expect(deactivationQueries[0].neq).toHaveBeenCalledWith('id', 'promotion-1')
     expect(tokenQueries[0].update).toHaveBeenCalledWith({ is_promoted: true })
     expect(tokenQueries[0].eq).toHaveBeenCalledWith('id', 'token-1')
   })

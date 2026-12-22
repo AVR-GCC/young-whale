@@ -268,13 +268,23 @@ describe('TokenTerminal', () => {
     expect(twitterLink).toBeDefined()
   })
 
-  it('passes the token website and index to openSubmitModal when promote is clicked', () => {
+  it('passes the token to openSubmitModal when promote is clicked', () => {
     const openSubmitModal = vi.fn()
     render(<TokenTerminal themeColor="#ff0000" token={mockToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} openSubmitModal={openSubmitModal} />)
     const promoteIcon = document.querySelector('.lucide-rocket')
     expect(promoteIcon).toBeDefined()
     fireEvent.click(promoteIcon as Element)
-    expect(openSubmitModal).toHaveBeenCalledWith(mockToken.website_url, mockToken.index)
+    expect(openSubmitModal).toHaveBeenCalledWith(mockToken)
+  })
+
+  it('passes the token to openSubmitModal for pin-promoted tokens', () => {
+    const openSubmitModal = vi.fn()
+    const pinToken = { ...mockToken, is_promoted: true, promotion_type: 'pin' as unknown as TokenWithHashtags['promotion_type'] }
+    render(<TokenTerminal themeColor="#ff0000" token={pinToken} isExpired={false} isExpanded={true} chainIcons={chainIcons} chainExplorers={chainExplorers} openSubmitModal={openSubmitModal} />)
+    const promoteIcon = document.querySelector('.lucide-rocket')
+    expect(promoteIcon).toBeDefined()
+    fireEvent.click(promoteIcon as Element)
+    expect(openSubmitModal).toHaveBeenCalledWith(pinToken)
   })
 
   it('hides promote button when token has an active pin-highlight promotion', () => {

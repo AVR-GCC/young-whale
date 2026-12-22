@@ -152,6 +152,19 @@ export async function GET(request: Request) {
         }
 
         if (updatedPromotion) {
+          const { error: deactivatePromotionsError } = await supabaseService
+            .from('promotions')
+            .update({ is_active: false })
+            .eq('token_id', promotion.token_id)
+            .eq('is_active', true)
+            .neq('id', promotion.id)
+
+          if (deactivatePromotionsError) {
+            console.error(`Failed to deactivate other promotions for token ${promotion.token_id}:`, deactivatePromotionsError.message)
+            failed++
+            continue
+          }
+
           const tokenUpdate: { is_promoted: boolean; website_url?: string } = { is_promoted: true }
           if (promotion.website_url && !token?.website_url) {
             tokenUpdate.website_url = promotion.website_url

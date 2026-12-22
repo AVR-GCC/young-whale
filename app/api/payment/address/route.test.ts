@@ -37,11 +37,13 @@ function createQueryBuilder(result: QueryResult) {
     eq: vi.fn(),
     insert: vi.fn(),
     update: vi.fn(),
+    in: vi.fn(),
     maybeSingle: vi.fn(),
     single: vi.fn(),
   }
   builder.select.mockReturnValue(builder)
   builder.eq.mockReturnValue(builder)
+  builder.in.mockReturnValue(builder)
   builder.insert.mockReturnValue(builder)
   builder.update.mockReturnValue(builder)
   builder.maybeSingle.mockResolvedValue(result)
@@ -58,15 +60,22 @@ function mockDatabase(options: {
   existingResult?: QueryResult
   insertResult?: QueryResult
   concurrentResult?: QueryResult
+  activePinResult?: QueryResult
   updateResult?: QueryResult
+  requestType?: string
 } = {}) {
   const tokenQuery = createQueryBuilder(options.tokenResult ?? { data: { id: tokenId }, error: null })
   const pendingQuery = createQueryBuilder(options.existingResult ?? { data: null, error: null })
   const insertQuery = createQueryBuilder(options.insertResult ?? { data: createdPromotion, error: null })
   const concurrentQuery = createQueryBuilder(options.concurrentResult ?? { data: createdPromotion, error: null })
+  const activePinQuery = createQueryBuilder(options.activePinResult ?? { data: null, error: null })
   const updateQuery = createQueryBuilder(options.updateResult ?? { data: { id: promotionId }, error: null })
-  const promotionQueries = [pendingQuery]
+  const promotionQueries: ReturnType<typeof createQueryBuilder>[] = []
 
+  if (options.requestType === 'pin-highlight') {
+    promotionQueries.push(activePinQuery)
+  }
+  promotionQueries.push(pendingQuery)
   if (!options.existingResult?.data) {
     promotionQueries.push(insertQuery)
     if (options.insertResult?.error?.code === '23505') {
@@ -80,7 +89,7 @@ function mockDatabase(options: {
     return asQueryBuilder(table === 'tokens' ? tokenQuery : promotionQueries[promotionIndex++])
   })
 
-  return { tokenQuery, pendingQuery, insertQuery, concurrentQuery, updateQuery }
+  return { tokenQuery, pendingQuery, insertQuery, concurrentQuery, activePinQuery, updateQuery }
 }
 
 function createRequest({
@@ -140,6 +149,7 @@ describe('GET /api/payment/address', () => {
     const highlightedPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 0, website_url: websiteUrl }
     const { insertQuery } = mockDatabase({
       insertResult: { data: highlightedPromotion, error: null },
+      requestType: 'pin-highlight',
     })
 
     const response = await GET(createRequest({ type: 'pin-highlight' }))
@@ -150,6 +160,51 @@ describe('GET /api/payment/address', () => {
     expect(insertQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
       type: 'pin-highlight',
       amount_paid: 0,
+    }))
+  })
+
+  it('charges only the difference when upgrading an active pin promotion', async () => {
+    const highlightedPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 2000, website_url: websiteUrl }
+    const { insertQuery, activePinQuery } = mockDatabase({
+      insertResult: { data: highlightedPromotion, error: null },
+      activePinResult: { data: { id: 'pin-promotion-id', amount_paid: '2000' }, error: null },
+      requestType: 'pin-highlight',
+    })
+
+    const response = await GET(createRequest({ type: 'pin-highlight' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(1000)
+    expect(activePinQuery.eq).toHaveBeenCalledWith('token_id', tokenId)
+    expect(activePinQuery.eq).toHaveBeenCalledWith('type', 'pin')
+    expect(activePinQuery.in).toHaveBeenCalledWith('payment_status', ['confirmed', 'collected'])
+    expect(activePinQuery.eq).toHaveBeenCalledWith('is_active', true)
+    expect(insertQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'pin-highlight',
+      amount_paid: 2000,
+    }))
+  })
+
+  it('reuses the active pin contact email when upgrading without an email', async () => {
+    const highlightedPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: 2000, website_url: websiteUrl }
+    const { insertQuery } = mockDatabase({
+      insertResult: { data: highlightedPromotion, error: null },
+      activePinResult: {
+        data: { id: 'pin-promotion-id', amount_paid: 2000, contact_email: 'Upgrade@Example.com' },
+        error: null,
+      },
+      requestType: 'pin-highlight',
+    })
+
+    const response = await GET(createRequest({ type: 'pin-highlight', email: '' }))
+    const json = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(json.amountRemaining).toBe(1000)
+    expect(insertQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
+      amount_paid: 2000,
+      contact_email: 'upgrade@example.com',
     }))
   })
 
@@ -186,6 +241,7 @@ describe('GET /api/payment/address', () => {
     const existingPromotion = { id: promotionId, type: 'pin-highlight', amount_paid: '500', website_url: websiteUrl }
     const { insertQuery, updateQuery } = mockDatabase({
       existingResult: { data: existingPromotion, error: null },
+      requestType: 'pin-highlight',
     })
 
     const response = await GET(createRequest({ type: 'pin-highlight' }))
